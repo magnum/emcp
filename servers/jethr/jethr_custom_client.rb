@@ -254,8 +254,8 @@ module Emcp
         private
 
         def login!
-          raise "JETHR_EMAIL is required" if email.empty?
-          raise "JETHR_PASSWORD is required" if password.empty?
+          raise "JETHR_CUSTOM_EMAIL is required" if email.empty?
+          raise "JETHR_CUSTOM_PASSWORD is required" if password.empty?
 
           jar = {}
           seeded = perform(:get, "#{API_ORIGIN}#{LOGIN_PATH}", auth: false, cookies: jar)
@@ -280,9 +280,9 @@ module Emcp
         end
 
         def store_session!(session:, csrf:, token:)
-          assign_env("JETHR_SESSION", session)
-          assign_env("JETHR_CSRF", csrf)
-          assign_env("JETHR_TOKEN", token)
+          assign_env("JETHR_CUSTOM_SESSION", session)
+          assign_env("JETHR_CUSTOM_CSRF", csrf)
+          assign_env("JETHR_CUSTOM_TOKEN", token)
           @on_session&.call(session: session, csrf: csrf, token: token)
         end
 
@@ -301,7 +301,7 @@ module Emcp
         end
 
         def set_mfa_pending!(pending)
-          assign_env("JETHR_MFA_PENDING", pending ? "true" : "")
+          assign_env("JETHR_CUSTOM_MFA_PENDING", pending ? "true" : "")
           @on_mfa&.call(pending: pending)
         end
 
@@ -510,7 +510,7 @@ module Emcp
         end
 
         def mfa_pending?
-          ActiveModel::Type::Boolean.new.cast(Emcp.sanitize_env_value(ENV["JETHR_MFA_PENDING"]))
+          ActiveModel::Type::Boolean.new.cast(Emcp.sanitize_env_value(ENV["JETHR_CUSTOM_MFA_PENDING"]))
         end
 
         def assign_env(key, value)
@@ -522,11 +522,11 @@ module Emcp
           end
         end
 
-        def email = Emcp.sanitize_env_value(ENV["JETHR_EMAIL"])
-        def password = Emcp.sanitize_env_value(ENV["JETHR_PASSWORD"])
-        def session = Emcp.sanitize_env_value(ENV["JETHR_SESSION"])
-        def csrf = Emcp.sanitize_env_value(ENV["JETHR_CSRF"])
-        def token = Emcp.sanitize_env_value(ENV["JETHR_TOKEN"])
+        def email = Emcp.sanitize_env_value(ENV["JETHR_CUSTOM_EMAIL"])
+        def password = Emcp.sanitize_env_value(ENV["JETHR_CUSTOM_PASSWORD"])
+        def session = Emcp.sanitize_env_value(ENV["JETHR_CUSTOM_SESSION"])
+        def csrf = Emcp.sanitize_env_value(ENV["JETHR_CUSTOM_CSRF"])
+        def token = Emcp.sanitize_env_value(ENV["JETHR_CUSTOM_TOKEN"])
 
         def normalize_status(status)
           value = status.to_s.strip.presence || "in_force"

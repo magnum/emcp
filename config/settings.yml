@@ -94,6 +94,10 @@ servers:
     heartbeat: 15
   jethr:
     allow_write: false
+    timeout: 30
+    max_chars: 12000
+  "jethr-custom":
+    allow_write: false
     timeout: 20
     max_chars: 12000
   reminders:

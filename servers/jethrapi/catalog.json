@@ -1,0 +1,2358 @@
+[
+  {
+    "id": "apprenticeship_hirings_create",
+    "method": "POST",
+    "path": "/public-api/v1/apprenticeship-hirings/",
+    "summary": "Create apprenticeship hiring draft",
+    "scope": "hirings:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "first_name",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Candidate first name"
+      },
+      {
+        "name": "last_name",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Candidate last name"
+      },
+      {
+        "name": "is_less_than_30_years_old",
+        "in": "body",
+        "type": "boolean",
+        "required": true,
+        "description": "Whether the candidate is younger than 30 at the start date."
+      },
+      {
+        "name": "degree",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Candidate educational qualification"
+      },
+      {
+        "name": "is_education_consistent_with_role",
+        "in": "body",
+        "type": "boolean",
+        "required": false,
+        "description": "Required for qualifications that need confirmation of consistency with the role."
+      },
+      {
+        "name": "ccnl",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "CCNL code configured for the company"
+      },
+      {
+        "name": "start_date",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Apprenticeship start date"
+      },
+      {
+        "name": "work_mode",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Work mode One of: REMOTE, ON_SITE, HYBRID",
+        "enum": [
+          "REMOTE",
+          "ON_SITE",
+          "HYBRID"
+        ]
+      },
+      {
+        "name": "company_headquarters",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the company headquarters. It must identify the legal headquarters when work_mode = \"REMOTE\"."
+      },
+      {
+        "name": "working_pattern",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Working pattern One of: FULL_TIME, PART_TIME",
+        "enum": [
+          "FULL_TIME",
+          "PART_TIME"
+        ]
+      },
+      {
+        "name": "working_schedule_pattern",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Working schedule pattern One of: SAME_SCHEDULE, UNPROGRAMMED",
+        "enum": [
+          "SAME_SCHEDULE",
+          "UNPROGRAMMED"
+        ]
+      },
+      {
+        "name": "remote_flexible_part_time_working_hours",
+        "in": "body",
+        "type": "integer",
+        "required": false,
+        "description": "Required when working_pattern = \"PART_TIME\" and work_mode = \"REMOTE\", or when working_pattern = \"PART_TIME\", work_mode is not \"REMOTE\", and working_schedule_pattern = \"UNPROGRAMMED\"."
+      },
+      {
+        "name": "job_title",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Optional job title to prefill in the apprenticeship hiring draft"
+      },
+      {
+        "name": "ral",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Optional annual gross salary to prefill in the draft"
+      },
+      {
+        "name": "is_first_apprenticeship",
+        "in": "body",
+        "type": "boolean",
+        "required": false,
+        "description": "Optional flag indicating whether this is the first apprenticeship."
+      }
+    ]
+  },
+  {
+    "id": "bonus_kinds_list",
+    "method": "GET",
+    "path": "/public-api/v1/bonus-kinds/",
+    "summary": "List bonus kinds",
+    "scope": "payroll:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "bonuses_create",
+    "method": "POST",
+    "path": "/public-api/v1/bonuses/",
+    "summary": "Create a bonus",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "UUID of the employee receiving the bonus"
+      },
+      {
+        "name": "year",
+        "in": "body",
+        "type": "integer",
+        "required": true,
+        "description": "Payroll year"
+      },
+      {
+        "name": "monthly_pay",
+        "in": "body",
+        "type": "integer",
+        "required": true,
+        "description": "Payroll monthly pay"
+      },
+      {
+        "name": "amount",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Gross bonus amount in EUR"
+      },
+      {
+        "name": "kind",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Name of an active, non-recurring bonus kind"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Optional note"
+      }
+    ]
+  },
+  {
+    "id": "bonuses_destroy",
+    "method": "DELETE",
+    "path": "/public-api/v1/bonuses/{uuid}/",
+    "summary": "Delete a bonus",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "bonuses_list",
+    "method": "GET",
+    "path": "/public-api/v1/bonuses/",
+    "summary": "List bonuses",
+    "scope": "payroll:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by employee UUID."
+      },
+      {
+        "name": "monthly_pay",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payslip monthly pay."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      },
+      {
+        "name": "year",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payslip year."
+      }
+    ]
+  },
+  {
+    "id": "bonuses_partial_update",
+    "method": "PATCH",
+    "path": "/public-api/v1/bonuses/{uuid}/",
+    "summary": "Patch a bonus",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      },
+      {
+        "name": "amount",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Gross bonus amount in EUR"
+      },
+      {
+        "name": "kind",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Name of an active, non-recurring bonus kind"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Optional note"
+      }
+    ]
+  },
+  {
+    "id": "clockings_list",
+    "method": "GET",
+    "path": "/public-api/v1/clockings/",
+    "summary": "List clockings",
+    "scope": "clockings:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "clocked_at__gte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by clocking timestamp greater than or equal to."
+      },
+      {
+        "name": "clocked_at__lte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by clocking timestamp less than or equal to."
+      },
+      {
+        "name": "created_at__gte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by creation date greater than or equal to."
+      },
+      {
+        "name": "created_at__lte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by creation date less than or equal to."
+      },
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by employee UUID."
+      },
+      {
+        "name": "kind",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by clocking kind. One of: end_absence, end_break, end_overtime, end_work, in, out, start_absence, start_break, start_overtime, start_work",
+        "enum": [
+          "end_absence",
+          "end_break",
+          "end_overtime",
+          "end_work",
+          "in",
+          "out",
+          "start_absence",
+          "start_break",
+          "start_overtime",
+          "start_work"
+        ]
+      },
+      {
+        "name": "method",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by clocking method. One of: BADGE, MOBILE, QR_CODE, WEB",
+        "enum": [
+          "BADGE",
+          "MOBILE",
+          "QR_CODE",
+          "WEB"
+        ]
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "company_absence_policies_list",
+    "method": "GET",
+    "path": "/public-api/v1/company-absence-policies/",
+    "summary": "List company absence policies",
+    "scope": "absences:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "company_absence_request_kinds_retrieve",
+    "method": "GET",
+    "path": "/public-api/v1/company-absence-request-kinds/{uuid}/",
+    "summary": "Retrieve a company absence request kind",
+    "scope": "absences:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "company_ccnl_list",
+    "method": "GET",
+    "path": "/public-api/v1/company-ccnl/",
+    "summary": "List company CCNL",
+    "scope": "company_settings:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "company_expense_policies_list",
+    "method": "GET",
+    "path": "/public-api/v1/company-expense-policies/",
+    "summary": "List company expense policies",
+    "scope": "expenses:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "company_headquarters_list",
+    "method": "GET",
+    "path": "/public-api/v1/company-headquarters/",
+    "summary": "List company headquarters",
+    "scope": "company_settings:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "kind",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by company headquarters kind. One of: LEGAL, OPERATIVE",
+        "enum": [
+          "LEGAL",
+          "OPERATIVE"
+        ]
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "company_trip_daily_refund_policies_list",
+    "method": "GET",
+    "path": "/public-api/v1/company-trip-daily-refund-policies/",
+    "summary": "List company trip daily refund policies",
+    "scope": "company_settings:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "contractors_list",
+    "method": "GET",
+    "path": "/public-api/v1/contractors/",
+    "summary": "List contractors",
+    "scope": "contractors:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "collaboration_date_from",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by a collaboration overlapping this date or later."
+      },
+      {
+        "name": "collaboration_date_to",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by a collaboration overlapping this date or earlier."
+      },
+      {
+        "name": "contractor_uuid",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by contractor UUID."
+      },
+      {
+        "name": "employee_uuid",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by linked employee UUID."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "contractors_retrieve",
+    "method": "GET",
+    "path": "/public-api/v1/contractors/{uuid}/",
+    "summary": "Retrieve a contractor",
+    "scope": "contractors:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "devices_create",
+    "method": "POST",
+    "path": "/public-api/v1/devices/",
+    "summary": "Create a device",
+    "scope": "devices:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "assigned_employee",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "UUID of the employee currently assigned to the device"
+      },
+      {
+        "name": "category",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Laptop One of: LAPTOP, DESKTOP, PHONE, TABLET, MONITOR, TV, KEYBOARD, MOUSE, HEADSET, OTHER",
+        "enum": [
+          "LAPTOP",
+          "DESKTOP",
+          "PHONE",
+          "TABLET",
+          "MONITOR",
+          "TV",
+          "KEYBOARD",
+          "MOUSE",
+          "HEADSET",
+          "OTHER"
+        ]
+      },
+      {
+        "name": "manufacturer",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "manufacturer"
+      },
+      {
+        "name": "product_name",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "product_name"
+      },
+      {
+        "name": "processor",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "processor"
+      },
+      {
+        "name": "ram",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "ram"
+      },
+      {
+        "name": "storage",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "storage"
+      },
+      {
+        "name": "serial_number",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "serial_number"
+      },
+      {
+        "name": "notes",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "notes"
+      },
+      {
+        "name": "location",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "location"
+      },
+      {
+        "name": "included_accessories",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "included_accessories"
+      },
+      {
+        "name": "purchase_type",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "How the company acquired the device One of: OTHER_RENTAL, IN_HOUSE",
+        "enum": [
+          "OTHER_RENTAL",
+          "IN_HOUSE"
+        ]
+      },
+      {
+        "name": "device_status",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Ordinato One of: ORDERED, DELIVERED, IN_ASSISTANCE",
+        "enum": [
+          "ORDERED",
+          "DELIVERED",
+          "IN_ASSISTANCE"
+        ]
+      },
+      {
+        "name": "rental_end",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "rental_end"
+      },
+      {
+        "name": "purchase_year",
+        "in": "body",
+        "type": "integer",
+        "required": false,
+        "description": "purchase_year"
+      },
+      {
+        "name": "monthly_cost",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "monthly_cost"
+      },
+      {
+        "name": "price",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "price"
+      },
+      {
+        "name": "custom_fields",
+        "in": "body",
+        "type": "object",
+        "required": false,
+        "description": "Values for custom device fields configured for the company"
+      }
+    ]
+  },
+  {
+    "id": "devices_list",
+    "method": "GET",
+    "path": "/public-api/v1/devices/",
+    "summary": "List devices",
+    "scope": "devices:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by assigned employee UUID."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      },
+      {
+        "name": "uuid",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by device UUID."
+      }
+    ]
+  },
+  {
+    "id": "devices_partial_update",
+    "method": "PATCH",
+    "path": "/public-api/v1/devices/{uuid}/",
+    "summary": "Update a device",
+    "scope": "devices:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      },
+      {
+        "name": "assigned_employee",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "UUID of the employee currently assigned to the device"
+      },
+      {
+        "name": "category",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Laptop One of: LAPTOP, DESKTOP, PHONE, TABLET, MONITOR, TV, KEYBOARD, MOUSE, HEADSET, OTHER",
+        "enum": [
+          "LAPTOP",
+          "DESKTOP",
+          "PHONE",
+          "TABLET",
+          "MONITOR",
+          "TV",
+          "KEYBOARD",
+          "MOUSE",
+          "HEADSET",
+          "OTHER"
+        ]
+      },
+      {
+        "name": "manufacturer",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "manufacturer"
+      },
+      {
+        "name": "product_name",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "product_name"
+      },
+      {
+        "name": "processor",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "processor"
+      },
+      {
+        "name": "ram",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "ram"
+      },
+      {
+        "name": "storage",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "storage"
+      },
+      {
+        "name": "serial_number",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "serial_number"
+      },
+      {
+        "name": "notes",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "notes"
+      },
+      {
+        "name": "location",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "location"
+      },
+      {
+        "name": "included_accessories",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "included_accessories"
+      },
+      {
+        "name": "purchase_type",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "How the company acquired the device One of: OTHER_RENTAL, IN_HOUSE",
+        "enum": [
+          "OTHER_RENTAL",
+          "IN_HOUSE"
+        ]
+      },
+      {
+        "name": "device_status",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Ordinato One of: ORDERED, DELIVERED, IN_ASSISTANCE",
+        "enum": [
+          "ORDERED",
+          "DELIVERED",
+          "IN_ASSISTANCE"
+        ]
+      },
+      {
+        "name": "rental_end",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "rental_end"
+      },
+      {
+        "name": "purchase_year",
+        "in": "body",
+        "type": "integer",
+        "required": false,
+        "description": "purchase_year"
+      },
+      {
+        "name": "monthly_cost",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "monthly_cost"
+      },
+      {
+        "name": "price",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "price"
+      },
+      {
+        "name": "custom_fields",
+        "in": "body",
+        "type": "object",
+        "required": false,
+        "description": "Values for custom device fields configured for the company"
+      }
+    ]
+  },
+  {
+    "id": "devices_retrieve",
+    "method": "GET",
+    "path": "/public-api/v1/devices/{uuid}/",
+    "summary": "Retrieve a device",
+    "scope": "devices:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "documents_list",
+    "method": "GET",
+    "path": "/public-api/v1/documents/",
+    "summary": "List documents",
+    "scope": "documents:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter documents by employee UUID"
+      },
+      {
+        "name": "kind_name",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter documents by kind name"
+      },
+      {
+        "name": "last_updated_at__gt",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by last update date greater than."
+      },
+      {
+        "name": "last_updated_at__gte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by last update date greater than or equal to."
+      },
+      {
+        "name": "last_updated_at__lt",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by last update date less than."
+      },
+      {
+        "name": "last_updated_at__lte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by last update date less than or equal to."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      },
+      {
+        "name": "period",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter documents by the period of the associated payroll,"
+      }
+    ]
+  },
+  {
+    "id": "employee_hirings_create",
+    "method": "POST",
+    "path": "/public-api/v1/employee-hirings/",
+    "summary": "Create employee hiring draft",
+    "scope": "hirings:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "first_name",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Candidate first name"
+      },
+      {
+        "name": "last_name",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Candidate last name"
+      },
+      {
+        "name": "start_date",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Employment start date"
+      },
+      {
+        "name": "contract_duration",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Contract duration kind One of: FIXED, PERMANENT",
+        "enum": [
+          "FIXED",
+          "PERMANENT"
+        ]
+      },
+      {
+        "name": "end_date",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Required when contract_duration = \"FIXED\". Must be omitted when contract_duration = \"PERMANENT\"."
+      },
+      {
+        "name": "working_pattern",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Required unless working_schedule_pattern = \"ON_CALL\". Must be one of \"FULL_TIME\" or \"PART_TIME\" for standard hirings. One of: FULL_TIME, PART_TIME",
+        "enum": [
+          "FULL_TIME",
+          "PART_TIME"
+        ]
+      },
+      {
+        "name": "working_schedule_pattern",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Working schedule pattern One of: SAME_SCHEDULE, UNPROGRAMMED, ON_CALL",
+        "enum": [
+          "SAME_SCHEDULE",
+          "UNPROGRAMMED",
+          "ON_CALL"
+        ]
+      },
+      {
+        "name": "work_mode",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Work mode One of: REMOTE, ON_SITE, HYBRID",
+        "enum": [
+          "REMOTE",
+          "ON_SITE",
+          "HYBRID"
+        ]
+      },
+      {
+        "name": "ccnl",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "CCNL code configured for the company"
+      },
+      {
+        "name": "company_headquarters",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the company headquarters. It must identify the legal headquarters when work_mode = \"REMOTE\"."
+      },
+      {
+        "name": "remote_flexible_part_time_working_hours",
+        "in": "body",
+        "type": "integer",
+        "required": false,
+        "description": "Required when working_pattern = \"PART_TIME\" and work_mode = \"REMOTE\", or when working_pattern = \"PART_TIME\", work_mode is not \"REMOTE\", and working_schedule_pattern = \"UNPROGRAMMED\"."
+      },
+      {
+        "name": "is_first_fixed_contract",
+        "in": "body",
+        "type": "boolean",
+        "required": false,
+        "description": "Required when contract_duration = \"FIXED\". Indicates whether this is the candidate's first fixed-term contract with the company."
+      },
+      {
+        "name": "call_mode",
+        "in": "body",
+        "type": "object",
+        "required": false,
+        "description": "Required when working_schedule_pattern = \"ON_CALL\"."
+      },
+      {
+        "name": "job_title",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Optional job title to prefill in the employee hiring draft"
+      },
+      {
+        "name": "gross_salary",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Optional annual gross salary to prefill in the draft"
+      }
+    ]
+  },
+  {
+    "id": "employee_overviews_list",
+    "method": "GET",
+    "path": "/public-api/v1/employee-overviews/",
+    "summary": "List employees (overview)",
+    "scope": "employee_overview:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "employee_overviews_retrieve",
+    "method": "GET",
+    "path": "/public-api/v1/employee-overviews/{uuid}/",
+    "summary": "Retrieve an employee (overview)",
+    "scope": "employee_overview:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "employees_list",
+    "method": "GET",
+    "path": "/public-api/v1/employees/",
+    "summary": "List employees",
+    "scope": "employees:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "as_of_date",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Date used to resolve historical employee data"
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "employees_partial_update",
+    "method": "PATCH",
+    "path": "/public-api/v1/employees/{uuid}/",
+    "summary": "Patch an employee",
+    "scope": "employees:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      },
+      {
+        "name": "work_email",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Work email"
+      }
+    ]
+  },
+  {
+    "id": "employees_retrieve",
+    "method": "GET",
+    "path": "/public-api/v1/employees/{uuid}/",
+    "summary": "Retrieve an employee",
+    "scope": "employees:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "as_of_date",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Date used to resolve historical employee data"
+      },
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "expenses_create",
+    "method": "POST",
+    "path": "/public-api/v1/expenses/",
+    "summary": "Create an expense reimbursement request",
+    "scope": "expenses:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "UUID of the employee requesting the expense reimbursement"
+      },
+      {
+        "name": "amount",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "EUR"
+      },
+      {
+        "name": "amount_total",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "amount_total"
+      },
+      {
+        "name": "amount_total_currency",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "AFN - Afghani"
+      },
+      {
+        "name": "kind",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Pasti One of: FOOD, TRAVELS, KM, TELECOM, HOTELS, DEVICES, SERVICES, OTHER, CUSTOM",
+        "enum": [
+          "FOOD",
+          "TRAVELS",
+          "KM",
+          "TELECOM",
+          "HOTELS",
+          "DEVICES",
+          "SERVICES",
+          "OTHER",
+          "CUSTOM"
+        ]
+      },
+      {
+        "name": "subkind",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "subkind"
+      },
+      {
+        "name": "description",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "description"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "note"
+      },
+      {
+        "name": "payment_date",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "payment_date"
+      },
+      {
+        "name": "receipt_file_uuids",
+        "in": "body",
+        "type": "array",
+        "required": false,
+        "description": "UUIDs of receipt files uploaded with the same public API token"
+      },
+      {
+        "name": "traceable_payment_proof_attachment_uuids",
+        "in": "body",
+        "type": "array",
+        "required": false,
+        "description": "UUIDs of proof files uploaded with the same public API token"
+      },
+      {
+        "name": "is_billed_to_company",
+        "in": "body",
+        "type": "boolean",
+        "required": false,
+        "description": "is_billed_to_company"
+      },
+      {
+        "name": "car_brand",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "car_brand"
+      },
+      {
+        "name": "car_model_series",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "car_model_series"
+      },
+      {
+        "name": "car_cost_km",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "car_cost_km"
+      },
+      {
+        "name": "car_km",
+        "in": "body",
+        "type": "integer",
+        "required": false,
+        "description": "car_km"
+      }
+    ]
+  },
+  {
+    "id": "expenses_destroy",
+    "method": "DELETE",
+    "path": "/public-api/v1/expenses/{uuid}/",
+    "summary": "Delete an expense reimbursement request",
+    "scope": "expenses:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "expenses_list",
+    "method": "GET",
+    "path": "/public-api/v1/expenses/",
+    "summary": "List expense reimbursement requests",
+    "scope": "expenses:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by employee UUID."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "expenses_partial_update",
+    "method": "PATCH",
+    "path": "/public-api/v1/expenses/{uuid}/",
+    "summary": "Patch an expense reimbursement request",
+    "scope": "expenses:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      },
+      {
+        "name": "employee",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "UUID of the employee requesting the expense reimbursement"
+      },
+      {
+        "name": "amount",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "EUR"
+      },
+      {
+        "name": "amount_total",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "amount_total"
+      },
+      {
+        "name": "amount_total_currency",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "AFN - Afghani"
+      },
+      {
+        "name": "kind",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Pasti One of: FOOD, TRAVELS, KM, TELECOM, HOTELS, DEVICES, SERVICES, OTHER, CUSTOM",
+        "enum": [
+          "FOOD",
+          "TRAVELS",
+          "KM",
+          "TELECOM",
+          "HOTELS",
+          "DEVICES",
+          "SERVICES",
+          "OTHER",
+          "CUSTOM"
+        ]
+      },
+      {
+        "name": "subkind",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "subkind"
+      },
+      {
+        "name": "description",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "description"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "note"
+      },
+      {
+        "name": "payment_date",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "payment_date"
+      },
+      {
+        "name": "receipt_file_uuids",
+        "in": "body",
+        "type": "array",
+        "required": false,
+        "description": "UUIDs of receipt files uploaded with the same public API token"
+      },
+      {
+        "name": "traceable_payment_proof_attachment_uuids",
+        "in": "body",
+        "type": "array",
+        "required": false,
+        "description": "UUIDs of proof files uploaded with the same public API token"
+      },
+      {
+        "name": "is_billed_to_company",
+        "in": "body",
+        "type": "boolean",
+        "required": false,
+        "description": "is_billed_to_company"
+      },
+      {
+        "name": "car_brand",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "car_brand"
+      },
+      {
+        "name": "car_model_series",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "car_model_series"
+      },
+      {
+        "name": "car_cost_km",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "car_cost_km"
+      },
+      {
+        "name": "car_km",
+        "in": "body",
+        "type": "integer",
+        "required": false,
+        "description": "car_km"
+      }
+    ]
+  },
+  {
+    "id": "expenses_retrieve",
+    "method": "GET",
+    "path": "/public-api/v1/expenses/{uuid}/",
+    "summary": "Retrieve an expense reimbursement request",
+    "scope": "expenses:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "fringe_benefit_kinds_list",
+    "method": "GET",
+    "path": "/public-api/v1/fringe-benefit-kinds/",
+    "summary": "List fringe benefit kinds",
+    "scope": "payroll:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "fringe_benefits_create",
+    "method": "POST",
+    "path": "/public-api/v1/fringe-benefits/",
+    "summary": "Create a fringe benefit",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "amount",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Gross fringe benefit amount in EUR, greater than zero"
+      },
+      {
+        "name": "kind",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Name of an active, non-recurring fringe benefit kind"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Brand or type of the fringe benefit"
+      },
+      {
+        "name": "employee",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "UUID of the employee receiving the fringe benefit"
+      },
+      {
+        "name": "year",
+        "in": "body",
+        "type": "integer",
+        "required": true,
+        "description": "Payroll year"
+      },
+      {
+        "name": "monthly_pay",
+        "in": "body",
+        "type": "integer",
+        "required": true,
+        "description": "Payroll monthly pay"
+      }
+    ]
+  },
+  {
+    "id": "fringe_benefits_destroy",
+    "method": "DELETE",
+    "path": "/public-api/v1/fringe-benefits/{uuid}/",
+    "summary": "Delete a fringe benefit",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "fringe_benefits_list",
+    "method": "GET",
+    "path": "/public-api/v1/fringe-benefits/",
+    "summary": "List fringe benefits",
+    "scope": "payroll:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by employee UUID."
+      },
+      {
+        "name": "monthly_pay",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payslip monthly pay."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      },
+      {
+        "name": "year",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payslip year."
+      }
+    ]
+  },
+  {
+    "id": "fringe_benefits_partial_update",
+    "method": "PATCH",
+    "path": "/public-api/v1/fringe-benefits/{uuid}/",
+    "summary": "Patch a fringe benefit",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      },
+      {
+        "name": "amount",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Gross fringe benefit amount in EUR, greater than zero"
+      },
+      {
+        "name": "kind",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Name of an active, non-recurring fringe benefit kind"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Brand or type of the fringe benefit"
+      }
+    ]
+  },
+  {
+    "id": "hirings_list",
+    "method": "GET",
+    "path": "/public-api/v1/hirings/",
+    "summary": "List hirings",
+    "scope": "hirings:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by hiring status. One of: AWAITING_EXTERNAL_PROVIDER_VERIFICATION, AWAITING_JET_ACTIVATION, COMPLETED, CONTRACT_AWAITING_EMPLOYEE_DATA, CONTRACT_AWAITING_SIGNATURE, CUSTOM_CONTRACT_AWAITING_EMPLOYEE_DATA, INCOMPLETE, IN_CHARGE_TO_JET, OFFER_LETTER_AWAITING_SIGNATURE, PENDING_HIRING_FORM",
+        "enum": [
+          "AWAITING_EXTERNAL_PROVIDER_VERIFICATION",
+          "AWAITING_JET_ACTIVATION",
+          "COMPLETED",
+          "CONTRACT_AWAITING_EMPLOYEE_DATA",
+          "CONTRACT_AWAITING_SIGNATURE",
+          "CUSTOM_CONTRACT_AWAITING_EMPLOYEE_DATA",
+          "INCOMPLETE",
+          "IN_CHARGE_TO_JET",
+          "OFFER_LETTER_AWAITING_SIGNATURE",
+          "PENDING_HIRING_FORM"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hirings_retrieve",
+    "method": "GET",
+    "path": "/public-api/v1/hirings/{uuid}/",
+    "summary": "Retrieve a hiring",
+    "scope": "hirings:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "payrolls_list",
+    "method": "GET",
+    "path": "/public-api/v1/payrolls/",
+    "summary": "List payrolls",
+    "scope": "payroll:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "monthly_pay",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payroll monthly pay."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      },
+      {
+        "name": "status",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by payroll status. One of: CANCELLED, CLOSED, DRAFT, PROCESSED, PROCESSING, TO_SEND",
+        "enum": [
+          "CANCELLED",
+          "CLOSED",
+          "DRAFT",
+          "PROCESSED",
+          "PROCESSING",
+          "TO_SEND"
+        ]
+      },
+      {
+        "name": "year",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payroll year."
+      }
+    ]
+  },
+  {
+    "id": "payslip_extra_deduction_kinds_list",
+    "method": "GET",
+    "path": "/public-api/v1/payslip-extra-deduction-kinds/",
+    "summary": "List payslip extra deduction kinds",
+    "scope": "payroll:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "payslip_extra_deductions_create",
+    "method": "POST",
+    "path": "/public-api/v1/payslip-extra-deductions/",
+    "summary": "Create a payslip extra deduction",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "UUID of the employee"
+      },
+      {
+        "name": "year",
+        "in": "body",
+        "type": "integer",
+        "required": true,
+        "description": "Payroll year"
+      },
+      {
+        "name": "monthly_pay",
+        "in": "body",
+        "type": "integer",
+        "required": true,
+        "description": "Payroll monthly pay"
+      },
+      {
+        "name": "amount",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "amount"
+      },
+      {
+        "name": "kind",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Name returned by GET /payslip-extra-deduction-kinds"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Optional note"
+      }
+    ]
+  },
+  {
+    "id": "payslip_extra_deductions_destroy",
+    "method": "DELETE",
+    "path": "/public-api/v1/payslip-extra-deductions/{uuid}/",
+    "summary": "Delete a payslip extra deduction",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "payslip_extra_deductions_list",
+    "method": "GET",
+    "path": "/public-api/v1/payslip-extra-deductions/",
+    "summary": "List payslip extra deductions",
+    "scope": "payroll:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by employee UUID."
+      },
+      {
+        "name": "monthly_pay",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payslip monthly pay."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      },
+      {
+        "name": "year",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payslip year."
+      }
+    ]
+  },
+  {
+    "id": "payslip_extra_deductions_partial_update",
+    "method": "PATCH",
+    "path": "/public-api/v1/payslip-extra-deductions/{uuid}/",
+    "summary": "Patch a payslip extra deduction",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      },
+      {
+        "name": "amount",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "amount"
+      },
+      {
+        "name": "kind",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Name returned by GET /payslip-extra-deduction-kinds"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Optional note"
+      }
+    ]
+  },
+  {
+    "id": "payslips_list",
+    "method": "GET",
+    "path": "/public-api/v1/payslips/",
+    "summary": "List payslips",
+    "scope": "payroll:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by employee UUID."
+      },
+      {
+        "name": "monthly_pay",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payslip monthly pay."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      },
+      {
+        "name": "year",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payslip year."
+      }
+    ]
+  },
+  {
+    "id": "presence_absence_requests_create",
+    "method": "POST",
+    "path": "/public-api/v1/presence-absence-requests/",
+    "summary": "Create a presence or absence request",
+    "scope": "absences:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "UUID of the employee requesting the presence/absence"
+      },
+      {
+        "name": "codename",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Codename of the company absence request kind"
+      },
+      {
+        "name": "start_date",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "First day of the requested leave (YYYY-MM-DD), inclusive"
+      },
+      {
+        "name": "end_date",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Last day of the requested leave (YYYY-MM-DD), inclusive"
+      },
+      {
+        "name": "start_time",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Required only for hourly requests"
+      },
+      {
+        "name": "time_duration",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Required only for hourly requests"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "note"
+      },
+      {
+        "name": "puc",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "puc"
+      },
+      {
+        "name": "sickness_justification_type",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "PUC - Numero di protocollo One of: PUC, PAPER_CERTIFICATE",
+        "enum": [
+          "PUC",
+          "PAPER_CERTIFICATE"
+        ]
+      },
+      {
+        "name": "assisted_ssn",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "assisted_ssn"
+      },
+      {
+        "name": "fruition_mode",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Required for DISABILITY_SELF: MONTHLY or DAILY. One of: MONTHLY, DAILY",
+        "enum": [
+          "MONTHLY",
+          "DAILY"
+        ]
+      },
+      {
+        "name": "donor_transfusion_center_ssn",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "donor_transfusion_center_ssn"
+      },
+      {
+        "name": "attachment_file_uuid",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "UUID of a file uploaded with this API token. Required when the absence policy requires an attachment (by default for PARENTAL_LEAVE). Parental leave data and dates must be supplied in the request; they are not extracted "
+      },
+      {
+        "name": "donor_extra_attachment_file_uuid",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "donor_extra_attachment_file_uuid"
+      },
+      {
+        "name": "send_notification",
+        "in": "body",
+        "type": "boolean",
+        "required": true,
+        "description": "Whether to send notifications for the created request"
+      },
+      {
+        "name": "parental_leave_data",
+        "in": "body",
+        "type": "object",
+        "required": false,
+        "description": "Required and non-null when codename is PARENTAL_LEAVE; all nested fields are required. Omit for other codenames"
+      },
+      {
+        "name": "child_ssn",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Child fiscal code. Required if codename is FEEDING, SICKNESS_CHILD_CHILD, or SICKNESS_CHILD_INFANT. Optional if codename is PARENTAL_PATERNAL_MANDATORY_LEAVE"
+      },
+      {
+        "name": "child_birth_date",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Child birth date. Required if codename is PARENTAL_PATERNAL_MANDATORY_LEAVE"
+      },
+      {
+        "name": "trip_name",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Name of the trip policy to use. Required if codename is TRIP_REGION, TRIP_ITALY, TRIP_UE, TRIP_EXTRA_UE, or TRIP_CUSTOM"
+      },
+      {
+        "name": "trip_meals_reimbursed",
+        "in": "body",
+        "type": "boolean",
+        "required": false,
+        "description": "Indicates if meals are reimbursed. Optional if codename is TRIP_REGION, TRIP_ITALY, TRIP_UE, TRIP_EXTRA_UE, or TRIP_CUSTOM"
+      },
+      {
+        "name": "trip_accommodation_reimbursed",
+        "in": "body",
+        "type": "boolean",
+        "required": false,
+        "description": "Indicates if accommodation is reimbursed. Optional if codename is TRIP_REGION, TRIP_ITALY, TRIP_UE, TRIP_EXTRA_UE, or TRIP_CUSTOM"
+      }
+    ]
+  },
+  {
+    "id": "presence_absence_requests_destroy",
+    "method": "DELETE",
+    "path": "/public-api/v1/presence-absence-requests/{uuid}/",
+    "summary": "Delete a presence or absence request",
+    "scope": "absences:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "uuid"
+      }
+    ]
+  },
+  {
+    "id": "presence_absence_requests_list",
+    "method": "GET",
+    "path": "/public-api/v1/presence-absence-requests/",
+    "summary": "List presence and absence requests",
+    "scope": "absences:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "codename",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by request codename."
+      },
+      {
+        "name": "created_at__gte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by creation date greater than or equal to."
+      },
+      {
+        "name": "created_at__lte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by creation date less than or equal to."
+      },
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by employee UUID."
+      },
+      {
+        "name": "end_date__gte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by end date greater than or equal to."
+      },
+      {
+        "name": "end_date__lte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by end date less than or equal to."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      },
+      {
+        "name": "start_date__gte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by start date greater than or equal to."
+      },
+      {
+        "name": "start_date__lte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by start date less than or equal to."
+      }
+    ]
+  },
+  {
+    "id": "shifts_list",
+    "method": "GET",
+    "path": "/public-api/v1/shifts/",
+    "summary": "List shifts",
+    "scope": "shifts:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by employee UUID."
+      },
+      {
+        "name": "is_published",
+        "in": "query",
+        "type": "boolean",
+        "required": false,
+        "description": "Filter by publication status."
+      },
+      {
+        "name": "on_date__gte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by shift date greater than or equal to."
+      },
+      {
+        "name": "on_date__lte",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by shift date less than or equal to."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "terminations_list",
+    "method": "GET",
+    "path": "/public-api/v1/terminations/",
+    "summary": "List terminations",
+    "scope": "employees:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      }
+    ]
+  },
+  {
+    "id": "uploaded_files_create",
+    "method": "POST",
+    "path": "/public-api/v1/uploaded-files/",
+    "summary": "Upload a file",
+    "scope": "files:write",
+    "multipart": true,
+    "fields": [
+      {
+        "name": "filename",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "File name, for example receipt.pdf. Max 10 MB."
+      },
+      {
+        "name": "content_base64",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Base64 contents of the file. Sent as multipart to /public-api/v1/uploaded-files/."
+      }
+    ]
+  }
+]

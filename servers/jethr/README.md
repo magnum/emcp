@@ -7,7 +7,7 @@ Read employees, payroll cycles, and company reports from the Jethr API after a l
 ## MCP endpoint
 
 ```text
-${EMCP_PUBLIC_URL}/servers/jethr/<id>/mcp
+${EMCP_PUBLIC_URL}/servers/jethr-custom/<id>/mcp
 ```
 
 Operator UI: `/servers/<id>/auth`
@@ -24,15 +24,15 @@ A later 401 or 403 does not sign in again. Signing in sends a new email code and
 
 ## Tools
 
-`jethr_employees` lists people in force (`contract_status=IN_FORCE`, the in-forza tab). Pass `status=all` for every employee. Each row is id, name, job title, work email, and contract dates.
+`jethr_custom_employees` lists people in force (`contract_status=IN_FORCE`, the in-forza tab). Pass `status=all` for every employee. Each row is id, name, job title, work email, and contract dates.
 
-`jethr_employee` reads `GET /api/v1/employees/<id>/`, the panoramica record.
+`jethr_custom_employee` reads `GET /api/v1/employees/<id>/`, the panoramica record.
 
-`jethr_payrolls` lists payroll cycles (`GET /api/v1/payrolls/?company=<id>&expand_provisional=true`), the cedolini page.
+`jethr_custom_payrolls` lists payroll cycles (`GET /api/v1/payrolls/?company=<id>&expand_provisional=true`), the cedolini page.
 
-`jethr_payroll` reads one month. `9-2026` calls `GET /api/v1/payrolls/get_by_year_monthly_pay/<company>/2026/9/` and the payslips of that cycle.
+`jethr_custom_payroll` reads one month. `9-2026` calls `GET /api/v1/payrolls/get_by_year_monthly_pay/<company>/2026/9/` and the payslips of that cycle.
 
-`jethr_report` reads one section for a month. Omit year and month to use the latest period from `monthly_reports/periods`.
+`jethr_custom_report` reads one section for a month. Omit year and month to use the latest period from `monthly_reports/periods`.
 
 | section | Admin path |
 | --- | --- |
@@ -45,4 +45,4 @@ A later 401 or 403 does not sign in again. Signing in sends a new email code and
 
 ## Files
 
-- `jethr_client.rb` — finds the admin tab and runs the API fetch inside it
+- `jethr_custom_client.rb` — finds the admin tab and runs the API fetch inside it

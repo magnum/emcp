@@ -4,7 +4,7 @@ require "test_helper"
 
 class JethrClientTest < ActiveSupport::TestCase
   setup do
-    @server = mcp_server_for("jethr")
+    @server = mcp_server_for("jethr-custom")
   end
 
   test "in-force list targets the company employees endpoint" do
@@ -60,7 +60,7 @@ class JethrClientTest < ActiveSupport::TestCase
     end
     client = Emcp::Servers::Jethr::Client.new(http: http)
 
-    with_env("JETHR_SESSION" => "sess-1", "JETHR_CSRF" => "csrf-1") do
+    with_env("JETHR_CUSTOM_SESSION" => "sess-1", "JETHR_CUSTOM_CSRF" => "csrf-1") do
       page = client.employees(company_id: "112")
       assert_equal 1, page["total"]
       assert_equal 638, page.dig("employees", 0, "id")
@@ -86,7 +86,7 @@ class JethrClientTest < ActiveSupport::TestCase
     end
     client = Emcp::Servers::Jethr::Client.new(http: http, on_session: ->(session:, csrf:, token:) { saved << [session, csrf, token] })
 
-    with_env("JETHR_EMAIL" => "ada@example.com", "JETHR_PASSWORD" => "secret", "JETHR_SESSION" => "", "JETHR_CSRF" => "", "JETHR_TOKEN" => "") do
+    with_env("JETHR_CUSTOM_EMAIL" => "ada@example.com", "JETHR_CUSTOM_PASSWORD" => "secret", "JETHR_CUSTOM_SESSION" => "", "JETHR_CUSTOM_CSRF" => "", "JETHR_CUSTOM_TOKEN" => "") do
       client.sign_in!
     end
     assert_equal [["sess-1", "csrf-2", nil]], saved
@@ -109,15 +109,15 @@ class JethrClientTest < ActiveSupport::TestCase
     client = Emcp::Servers::Jethr::Client.new(http: http, on_mfa: ->(pending:) { flags << pending })
 
     with_env(
-      "JETHR_EMAIL" => "ada@example.com",
-      "JETHR_PASSWORD" => "secret",
-      "JETHR_SESSION" => "",
-      "JETHR_CSRF" => "",
-      "JETHR_MFA_PENDING" => "",
+      "JETHR_CUSTOM_EMAIL" => "ada@example.com",
+      "JETHR_CUSTOM_PASSWORD" => "secret",
+      "JETHR_CUSTOM_SESSION" => "",
+      "JETHR_CUSTOM_CSRF" => "",
+      "JETHR_CUSTOM_MFA_PENDING" => "",
     ) do
       client.sign_in!
       assert client.mfa_challenge?
-      ENV["JETHR_MFA_PENDING"] = "true"
+      ENV["JETHR_CUSTOM_MFA_PENDING"] = "true"
       error = assert_raises(RuntimeError) { client.employee(company_id: "112", employee_id: "638") }
       assert_match(/codice di 6 caratteri/i, error.message)
       refute_match(/secret/, error.message)
@@ -142,7 +142,7 @@ class JethrClientTest < ActiveSupport::TestCase
       on_session: ->(session:, csrf:, token:) { saved << session },
     )
 
-    with_env("JETHR_SESSION" => "pre-mfa", "JETHR_CSRF" => "csrf-1", "JETHR_MFA_PENDING" => "true") do
+    with_env("JETHR_CUSTOM_SESSION" => "pre-mfa", "JETHR_CUSTOM_CSRF" => "csrf-1", "JETHR_CUSTOM_MFA_PENDING" => "true") do
       client.submit_otp!("ab12cd")
       refute client.mfa_challenge?
     end
@@ -159,11 +159,11 @@ class JethrClientTest < ActiveSupport::TestCase
 
     error = assert_raises(RuntimeError) do
       with_env(
-        "JETHR_SESSION" => "sess-1",
-        "JETHR_CSRF" => "csrf-1",
-        "JETHR_EMAIL" => "ada@example.com",
-        "JETHR_PASSWORD" => "secret",
-        "JETHR_MFA_PENDING" => "",
+        "JETHR_CUSTOM_SESSION" => "sess-1",
+        "JETHR_CUSTOM_CSRF" => "csrf-1",
+        "JETHR_CUSTOM_EMAIL" => "ada@example.com",
+        "JETHR_CUSTOM_PASSWORD" => "secret",
+        "JETHR_CUSTOM_MFA_PENDING" => "",
       ) do
         client.employee(company_id: "112", employee_id: "638")
       end
@@ -185,7 +185,7 @@ class JethrClientTest < ActiveSupport::TestCase
     end
     client = Emcp::Servers::Jethr::Client.new(http: http)
 
-    report = with_env("JETHR_SESSION" => "sess-1", "JETHR_CSRF" => "csrf-1", "JETHR_MFA_PENDING" => "") do
+    report = with_env("JETHR_CUSTOM_SESSION" => "sess-1", "JETHR_CUSTOM_CSRF" => "csrf-1", "JETHR_CUSTOM_MFA_PENDING" => "") do
       client.report(company_id: "112", section: "costo-aziendale", year: 2026, month: 9)
     end
 
