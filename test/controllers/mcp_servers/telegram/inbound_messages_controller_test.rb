@@ -44,6 +44,8 @@ class TelegramInboundMessagesControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "input[name='telegram_hook[enabled]']"
     assert_select "input[name='telegram_hook[chat_types][]'][value='private']"
+    assert_select "input[name='telegram_hook[respond_when][]'][value='word']"
+    assert_select "input[name='telegram_hook[consider_words]'][value='bot']"
     assert_select "input[name='telegram_hook[mentions_only]']"
     assert_select "input[name='telegram_hook[ignore_muted]']"
     assert_select "input[name='telegram_hook[ignore_channels]']"
@@ -59,6 +61,8 @@ class TelegramInboundMessagesControllerTest < ActionDispatch::IntegrationTest
         enabled: "0",
         chat_ids: "42, 43",
         chat_types: [ "", "private", "group" ],
+        respond_when: [ "", "word" ],
+        consider_words: "bot, ai",
         mentions_only: "1",
         ignore_muted: "1",
         ignore_channels: "1",
@@ -71,6 +75,8 @@ class TelegramInboundMessagesControllerTest < ActionDispatch::IntegrationTest
     refute hook.enabled?
     assert_equal "42,43", hook.chat_ids
     assert_equal "private,group", hook.chat_types
+    assert_equal "word", hook.respond_when
+    assert_equal "bot, ai", hook.consider_words
     assert hook.mentions_only?
     assert_equal "away", hook.respond_by_status
     assert_equal 10, hook.debounce_minutes

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_24_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_27_190000) do
   create_table "api_keys", force: :cascade do |t|
     t.bigint "bearer_id", null: false
     t.string "bearer_type", null: false
@@ -306,6 +306,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_24_210000) do
     t.integer "debounce_minutes", default: 5, null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "respond_when", default: "always", null: false
+    t.string "consider_words", default: "bot", null: false
     t.index ["mcp_server_id"], name: "index_telegram_hooks_on_mcp_server_id"
     t.check_constraint "debounce_minutes >= 0 AND debounce_minutes <= 1440", name: "telegram_hooks_debounce_minutes"
     t.check_constraint "owner_status IN ('active', 'away')", name: "telegram_hooks_owner_status"

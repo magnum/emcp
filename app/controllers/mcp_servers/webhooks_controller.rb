@@ -102,12 +102,16 @@ module McpServers
     def telegram_hook_params
       permitted = params.expect(telegram_hook: [
         :url, :secret, :secret_header, :enabled, :respond_by_status, :chat_ids,
-        :mentions_only, :ignore_muted, :ignore_channels, :debounce_minutes,
+        :consider_words, :mentions_only, :ignore_muted, :ignore_channels, :debounce_minutes,
         chat_types: [],
+        respond_when: [],
       ])
       permitted.delete(:secret) if permitted[:secret].blank?
       if permitted.key?(:chat_types)
         permitted[:chat_types] = Emcp::Servers::Telegram::Hook.normalize_chat_types(permitted[:chat_types])
+      end
+      if permitted.key?(:respond_when)
+        permitted[:respond_when] = Emcp::Servers::Telegram::Hook.normalize_respond_when(permitted[:respond_when])
       end
       permitted
     end

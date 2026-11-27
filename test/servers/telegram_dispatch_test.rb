@@ -81,6 +81,33 @@ class TelegramDispatchTest < ActiveSupport::TestCase
     assert_equal "messages.received", body["event"]
     assert_equal %w[a b], body["messages"].map { |row| row["message_id"] }
     assert_equal "active", body["owner_status"]
+    assert_equal "always", body["messages"].last["match_reason"]
+  end
+
+  test "word sends only a whole-word match and mention sends an owner mention" do
+    @hook.update!(respond_when: "word", consider_words: "bot, ai")
+    deliver(id: "plain", text: "ciao")
+    deliver(id: "part", text: "botting")
+    deliver(id: "hit", text: "hey BOT")
+    assert @hook.receipts.find_by!(message_id: "plain").filtered?
+    assert_equal "words", @hook.receipts.find_by!(message_id: "plain").reason
+    assert @hook.receipts.find_by!(message_id: "part").filtered?
+
+    receipt = @hook.receipts.find_by!(message_id: "hit")
+    assert receipt.sent?
+    assert_equal "word", receipt.reason
+    body = JSON.parse(receipt.webhook.body)
+    assert_equal [ "bot" ], body["messages"].first["matched_words"]
+
+    @hook.update!(respond_when: "mention,word", chat_types: "group")
+    deliver(id: "neither", text: "ciao", chat_type: "group", mentions_owner: false)
+    deliver(id: "ping", text: "ciao", chat_type: "group", mentions_owner: true)
+    assert @hook.receipts.find_by!(message_id: "neither").filtered?
+    assert_equal "mention", @hook.receipts.find_by!(message_id: "ping").reason
+
+    @hook.update!(respond_when: "", chat_types: "private")
+    deliver(id: "never", text: "bot")
+    assert_equal "never", @hook.receipts.find_by!(message_id: "never").reason
   end
 
   test "a disabled hook and messages from this account are ignored" do

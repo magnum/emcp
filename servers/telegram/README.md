@@ -79,7 +79,9 @@ or more hooks there. The secret is stored encrypted and is not shown again.
 | Enabled | off | Nothing is sent until this is on |
 | Chat ids | empty | Whitelist of numeric chat ids. Empty allows every chat that matches the types |
 | Chat types | private | `private`, `group`, and/or `channel` |
-| Mentions only | off | In groups and channels, send only when the message mentions this account. Private chats are unchanged |
+| When | always | `always` sends every message from the chats above. `mention` sends only when the message mentions this account. `word` sends only when `consider_words` matches. Mention and Word together send when either one matches. Leave every box unticked and nothing is sent |
+| Words | `bot` | Comma-separated, case-insensitive, whole word. Used when When includes Word |
+| Mentions only | off | In groups and channels, send only when the message mentions this account. Private chats are unchanged. This is in addition to When |
 | Ignore muted | on | Skip chats Telegram has muted |
 | Ignore channels | on | Skip channels even if the channel type is ticked |
 | Owner status | Always | `Only when owner is away` sends only while `telegram_set_owner_status` is `away` |
@@ -103,7 +105,9 @@ Payload:
       "sender_id": "42",
       "sender_name": "Ada",
       "text": "ciao",
-      "mentions_owner": false
+      "mentions_owner": false,
+      "matched_words": [],
+      "match_reason": "always"
     }
   ]
 }

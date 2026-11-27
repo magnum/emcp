@@ -6,7 +6,7 @@ module Emcp
   module Servers
     module Telegram
       class Dispatch
-        Decision = Struct.new(:deliver, :skip_reason, :match_reason, keyword_init: true) do
+        Decision = Struct.new(:deliver, :skip_reason, :match_reason, :matched_words, keyword_init: true) do
           def deliver? = deliver
         end
 
@@ -25,7 +25,7 @@ module Emcp
             outcome: decision.deliver? ? "sent" : "filtered",
             reason: decision.deliver? ? decision.match_reason : decision.skip_reason,
           )
-          Aggregator.enqueue(hook, message) if decision.deliver?
+          Aggregator.enqueue(hook, message, decision) if decision.deliver?
           receipt
         rescue ActiveRecord::RecordNotUnique
           nil
@@ -46,15 +46,33 @@ module Emcp
             return skip("owner_status") unless hook.owner_away?
           end
 
-          Decision.new(deliver: true, match_reason: "message")
+          words = matched_words(message.text)
+          triggers = hook.selected_respond_whens
+          return skip("never") if triggers.empty?
+          return deliver_decision("always", words) if triggers.include?("always")
+          return deliver_decision("mention", words) if triggers.include?("mention") && message.mentions_owner?
+          return deliver_decision("word", words) if triggers.include?("word") && words.any?
+
+          skip(triggers.include?("mention") ? "mention" : "words")
         end
 
         private
 
         attr_reader :hook, :message
 
+        def matched_words(text)
+          tokens = hook.consider_words.to_s.split(",").map(&:strip).reject(&:blank?)
+          return [] if text.blank?
+
+          tokens.select { |token| text.match?(/(?<![[:alnum:]_])#{Regexp.escape(token)}(?![[:alnum:]_])/i) }
+        end
+
+        def deliver_decision(reason, words)
+          Decision.new(deliver: true, match_reason: reason, matched_words: words)
+        end
+
         def skip(reason)
-          Decision.new(deliver: false, skip_reason: reason)
+          Decision.new(deliver: false, skip_reason: reason, matched_words: [])
         end
       end
     end

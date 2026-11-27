@@ -25,12 +25,19 @@ module Emcp
           "channel" => "Channels",
         }.freeze
 
+        WHEN_OPTIONS = {
+          "always" => "Always (autoresponder)",
+          "mention" => "Mention",
+          "word" => "Word",
+        }.freeze
+
         enum :owner_status, { active: "active", away: "away" }, prefix: :owner, validate: true
         enum :respond_by_status, { every: "every", active: "active", away: "away" }, prefix: :respond, validate: true
 
         normalizes :url, with: ->(value) { value.to_s.strip }
         normalizes :secret_header, with: ->(value) { value.to_s.strip }
         normalizes :chat_ids, with: ->(value) { value.to_s.split(/[\s,]+/).map(&:strip).reject(&:blank?).uniq.join(",") }
+        normalizes :consider_words, with: ->(value) { value.to_s.split(",").map(&:strip).reject(&:blank?).join(", ") }
 
         validates :url, :secret, :secret_header, presence: true
         validates :secret, length: { minimum: 8 }, format: { without: /[\r\n]/ }
@@ -42,6 +49,13 @@ module Emcp
 
         def self.model_name
           ActiveModel::Name.new(self, nil, "TelegramHook")
+        end
+
+        def self.normalize_respond_when(value)
+          picked = Array(value).flat_map { |part| part.to_s.split(",") }.map(&:strip).reject(&:blank?)
+          options = WHEN_OPTIONS.keys.select { |option| picked.include?(option) }
+          options = [ "always" ] if options.include?("always")
+          options.join(",")
         end
 
         def self.normalize_chat_types(value)
@@ -59,6 +73,21 @@ module Emcp
 
         def accepts_chat_type?(type)
           selected_chat_types.include?(type.to_s)
+        end
+
+        def respond_when=(value)
+          super(self.class.normalize_respond_when(value))
+        end
+
+        def selected_respond_whens
+          respond_when.to_s.split(",").map(&:strip).reject(&:blank?)
+        end
+
+        def respond_when_checked?(option)
+          selected = selected_respond_whens
+          return selected.include?("always") if option == "always"
+
+          selected.include?(option) && !selected.include?("always")
         end
 
         def accepts_chat_id?(chat_id)
