@@ -127,7 +127,7 @@ bin/rails test
 
 ## Deploy
 
-Kamal config is `config/deploy.yml`. The image downloads the CLI binaries and builds the WhatsApp and Telegram bridges. Production secrets (`RAILS_MASTER_KEY`, Google OmniAuth) come from `.kamal/secrets`. Other runtime env can live in `/data/emcp/storage/.env` on the host volume, loaded at boot and not overriding values already set by Kamal.
+Kamal config is `config/deploy.yml`. The image downloads the CLI binaries and builds the WhatsApp and Telegram bridges. Production secrets (`RAILS_MASTER_KEY`, Google OmniAuth) come from `.kamal/secrets`. A non-empty environment variable wins. Otherwise `RAILS_MASTER_KEY` is read from `config/credentials/production.key`, then from 1Password (`op://Private/emcp/rails/RAILS_MASTER_KEY`, or `OP_RAILS_MASTER_KEY_REF` when that reference should change). `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` fall back to the `emcp` item in 1Password. Other runtime env can live in `/data/emcp/storage/.env` on the host volume, loaded at boot and not overriding values already set by Kamal.
 
 The footer (`vX.Y.Z · abc1234`) is baked into `VERSION` at image build (`GIT_COMMIT` / `GIT_TAG` from the current git HEAD and the highest `v*` tag). The image does not include `.git`. A new version number needs a new tag (`git tag v1.2.1`); the short SHA updates on every deploy.
 
