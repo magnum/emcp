@@ -33,7 +33,7 @@ module Emcp
 
         def resolved_binary
           [ binary, DEFAULT_BINARY ].each do |path|
-            return path if path.present? && path.include?("/") && File.executable?(path)
+            return path if native_executable?(path)
           end
 
           find_on_path(bare_binary_name) || find_on_path("telegram-bridge")
@@ -122,9 +122,30 @@ module Emcp
 
           ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).each do |dir|
             path = File.join(dir, name)
-            return path if File.executable?(path)
+            return path if native_executable?(path)
           end
           nil
+        end
+
+        def native_executable?(path)
+          return false unless path.present? && path.include?("/") && File.file?(path) && File.executable?(path)
+
+          magic = File.binread(path, 4).to_s
+          return true if magic.start_with?("#!")
+          return magic == "\x7FELF" if RUBY_PLATFORM.include?("linux")
+          return mach_o?(magic) if RUBY_PLATFORM.include?("darwin")
+
+          true
+        end
+
+        def mach_o?(magic)
+          [
+            "\xFE\xED\xFA\xCE",
+            "\xCE\xFA\xED\xFE",
+            "\xFE\xED\xFA\xCF",
+            "\xCF\xFA\xED\xFE",
+            "\xCA\xFE\xBA\xBE",
+          ].include?(magic)
         end
 
         def spawn_env
@@ -149,8 +170,13 @@ module Emcp
 
         def wait_for_url!
           deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + START_TIMEOUT
+          pid = read_pid
           loop do
             return if url.present? && running?
+
+            if pid && !process_alive?(pid)
+              raise "Telegram bridge exited before it was ready. See #{log_file}"
+            end
 
             if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
               raise "Telegram bridge did not start within #{START_TIMEOUT}s. See #{log_file}"

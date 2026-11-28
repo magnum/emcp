@@ -75,11 +75,58 @@ class TelegramClientTest < ActiveSupport::TestCase
     )
 
     resolved = process.resolved_binary
-    assert_equal installed, resolved unless File.executable?(Emcp::Servers::Telegram::BridgeProcess::DEFAULT_BINARY)
+    default_binary = Emcp::Servers::Telegram::BridgeProcess::DEFAULT_BINARY
+    assert_equal installed, resolved unless File.executable?(default_binary) && process.send(:native_executable?, default_binary)
     assert process.configured?
     assert_equal "TELEGRAM_BRIDGE_BIN", Emcp.bin_env_for("telegram")
   ensure
     ENV["PATH"] = previous if previous
+    FileUtils.rm_rf(dir) if dir
+  end
+
+  test "a binary built for another operating system falls back to PATH" do
+    dir = Dir.mktmpdir("telegram-foreign")
+    foreign = File.join(dir, "telegram-bridge")
+    magic = RUBY_PLATFORM.include?("linux") ? "\xCF\xFA\xED\xFE" : "\x7FELF"
+    File.binwrite(foreign, magic)
+    File.chmod(0o755, foreign)
+    bindir = Dir.mktmpdir("telegram-path")
+    installed = File.join(bindir, "telegram-bridge")
+    File.write(installed, "#!/bin/sh\n")
+    File.chmod(0o755, installed)
+    previous = ENV["PATH"]
+    ENV["PATH"] = "#{bindir}#{File::PATH_SEPARATOR}#{previous}"
+    process = Emcp::Servers::Telegram::BridgeProcess.new(
+      store_dir: Dir.mktmpdir("telegram-store"),
+      binary: foreign,
+    )
+
+    resolved = process.resolved_binary
+    refute_equal foreign, resolved
+    assert process.send(:native_executable?, resolved)
+    assert_equal installed, resolved unless process.send(:native_executable?, Emcp::Servers::Telegram::BridgeProcess::DEFAULT_BINARY)
+  ensure
+    ENV["PATH"] = previous if previous
+    FileUtils.rm_rf(dir) if dir
+    FileUtils.rm_rf(bindir) if bindir
+  end
+
+  test "a bridge that exits is reported without the full start timeout" do
+    dir = Dir.mktmpdir("telegram-exit")
+    binary = File.join(dir, "telegram-bridge")
+    File.write(binary, "#!/bin/sh\nexit 1\n")
+    File.chmod(0o755, binary)
+    process = Emcp::Servers::Telegram::BridgeProcess.new(
+      store_dir: File.join(dir, "store"),
+      binary: binary,
+    )
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+    error = assert_raises(RuntimeError) { process.start! }
+
+    assert_match(/exited before it was ready/, error.message)
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
+  ensure
     FileUtils.rm_rf(dir) if dir
   end
 

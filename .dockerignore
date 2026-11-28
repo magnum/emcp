@@ -49,3 +49,8 @@
 # Ignore Docker-related files
 /.dockerignore
 /Dockerfile*
+
+# Local Go bridge binaries are built for the developer machine. The image
+# builds its own linux binaries and installs them on PATH.
+/servers/telegram/bridge/telegram-bridge
+/servers/whatsapp/bridge/whatsapp-bridge

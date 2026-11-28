@@ -50,5 +50,6 @@ config/environments/*.local.yml
 
 # WhatsApp bridge local build artifacts
 /servers/whatsapp/bridge/whatsapp-bridge
+/servers/telegram/bridge/telegram-bridge
 /servers/whatsapp/bridge/store/
 
