@@ -41,6 +41,18 @@ class TelegramServerTest < ActiveSupport::TestCase
     assert McpServerType.fetch!("telegram")
   end
 
+  test "a missing bridge is a tool error" do
+    fake = Object.new
+    fake.define_singleton_method(:ensure_bridge!) do
+      raise Emcp::Servers::Telegram::Client::Error, "Telegram bridge binary not found"
+    end
+    @server.instance_variable_set(:@client, fake)
+
+    result = @server.call_tool("telegram_send_message", { "recipient" => "393397641803", "message" => "test" })
+
+    assert_includes result.structured_content.fetch("text"), "ERROR: Telegram bridge binary not found"
+  end
+
   test "send stays disabled when writes are off" do
     @server.update!(allow_write: false)
 

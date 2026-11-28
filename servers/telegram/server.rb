@@ -236,6 +236,8 @@ module Emcp
         def api_response(result = nil)
           @client.ensure_bridge!
           super
+        rescue StandardError => error
+          text_response("ERROR: #{error.message}")
         end
 
         def replace_client!
