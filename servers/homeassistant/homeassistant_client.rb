@@ -57,9 +57,11 @@ module Emcp
 
         def entity_list(filter = nil) = json("entity", "list", *[filter].compact)
         def raw(method, path, data: nil)
-          json("raw", method, path).tap do |args|
-            args.push("--data", data) if data.present?
-          end
+          # hass-cli raw post takes the body as --json before the API path.
+          parts = [ "raw", method ]
+          parts.push("--json", data) if data.present?
+          parts << path
+          json(*parts)
         end
 
         private
