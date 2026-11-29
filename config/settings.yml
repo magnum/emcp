@@ -63,6 +63,10 @@ servers:
     max_chars: 12000
     bin: hass-cli
     insecure: false
+  synology:
+    allow_write: false
+    timeout: 30
+    max_chars: 12000
   onepassword:
     allow_write: false
     timeout: 45

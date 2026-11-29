@@ -8,8 +8,9 @@ require "shellwords"
 # deletes dated siblings older than Settings.logs.retain_days.
 class McpActivityLog
   SENSITIVE_KEYS = %w[
-    authorization password token access_token refresh_token client_secret
+    authorization password passwd token access_token refresh_token client_secret
     api_token credentials credentials_json op_service_account_token
+    otp_code device_id synotoken _sid
     text value expression data_base64
   ].freeze
 
