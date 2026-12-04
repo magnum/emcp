@@ -28,6 +28,23 @@ class GrokbotServerTest < ActiveSupport::TestCase
     Rails.cache = @previous_cache
   end
 
+  test "the routine prompt uses this callback url and the write allowlist" do
+    text = @server.routine_prompt
+
+    assert_includes text, "Richieste emcp grokbot"
+    assert_includes text, @server.callback_url
+    assert_includes text, "Consentito solo ai bot in questa lista: notes"
+    refute_includes text, "webhook-secret"
+    refute_includes text, "c" * 32
+
+    @server.persist_credentials!("GROKBOT_WRITE_ALLOWLIST" => "")
+    assert_includes @server.routine_prompt, "Consentito a nessun bot."
+
+    @server.persist_credentials!("GROKBOT_WRITE_ALLOWLIST" => "*")
+    assert @server.writable_bot?("other")
+    assert_includes @server.routine_prompt, "Consentito a tutti i bot, perché la lista contiene *."
+  end
+
   test "a read works while writes are off" do
     @http[:complete] = { "ok" => true, "result" => { "bots" => [ { "id" => "notes" } ] } }
 
@@ -44,6 +61,17 @@ class GrokbotServerTest < ActiveSupport::TestCase
 
     assert_equal "write method disabled", error.message
     assert_empty @http[:bodies]
+  end
+
+  test "a star on the write allowlist allows every bot" do
+    @server.update!(allow_write: true)
+    @server.persist_credentials!("GROKBOT_WRITE_ALLOWLIST" => "*")
+    @http[:complete] = { "ok" => true, "result" => { "delivered" => true } }
+
+    result = @server.call_tool("grokbot_send_message", { "bot" => "other", "text" => "hello" })
+
+    assert_equal 1, @http[:bodies].size
+    assert_includes result.structured_content.fetch("text"), "delivered"
   end
 
   test "a bot outside the write allowlist fails before the webhook" do

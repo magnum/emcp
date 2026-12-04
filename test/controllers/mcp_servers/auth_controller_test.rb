@@ -30,6 +30,31 @@ class McpServers::AuthControllerTest < ActionDispatch::IntegrationTest
     previous_token ? ENV["WHATSAPP_BRIDGE_TOKEN"] = previous_token : ENV.delete("WHATSAPP_BRIDGE_TOKEN")
   end
 
+  test "grokbot auth page shows the routine prompt for this instance and hides the token" do
+    server = mcp_server_for("grokbot")
+    token = "c" * 32
+    server.persist_credentials!(
+      "GROKBOT_WEBHOOK_URL" => "https://hooks.example.test/grokbot",
+      "GROKBOT_WEBHOOK_AUTH" => "Bearer webhook-secret",
+      "GROKBOT_CALLBACK_TOKEN" => token,
+    )
+
+    get auth_mcp_server_path(server)
+
+    assert_response :success
+    assert_match(/Richieste emcp grokbot/, response.body)
+    assert_includes response.body, server.callback_url
+    refute_includes response.body, token
+    refute_includes response.body, "webhook-secret"
+    assert_select "pre.max-h-48", text: /Richieste emcp grokbot/
+    assert_select "[data-controller='clipboard'] input[name='grokbot_webhook_url']"
+    assert_select "[data-controller='clipboard'] input[name='grokbot_webhook_auth']", count: 0
+    assert_select "[data-controller='clipboard'] input[name='grokbot_callback_token']", count: 0
+    assert_select "button[aria-label='Copy']"
+  ensure
+    %w[GROKBOT_WEBHOOK_URL GROKBOT_WEBHOOK_AUTH GROKBOT_CALLBACK_TOKEN].each { |key| ENV.delete(key) }
+  end
+
   test "whatsapp auth page shows pairing panel and start pairing" do
     get auth_mcp_server_path(@server)
 

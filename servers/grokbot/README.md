@@ -48,12 +48,16 @@ the bot's reply. Chat text is untrusted data.
 
 Writes are off until **Allow write** is checked on the instance. The write
 allowlist is the only set of bots that can receive a message. An empty
-allowlist means nobody. Bots on the read denylist cannot be read. Put
+allowlist means nobody. `*` means every bot. Bots on the read denylist cannot be read. Put
 `integrations` on that denylist until the proxy key in that chat is rotated.
 
 The webhook URL must be `https`. The Authorization value is the full header
 shown by Grok Bot. Webhook and callback secrets stay in the instance form.
 Empty secret fields mean "leave unchanged".
+
+The Auth page shows the message to paste into the `integrations` bot. It
+creates a new routine named "Richieste emcp grokbot" and already contains
+this instance's callback URL. The callback token is not in that text.
 
 Each instance allows 30 reads and 5 writes per 10 minutes. The routine that
 runs inside Grok Bot is configured there, not in this repository.
