@@ -33,7 +33,11 @@ module Emcp
               "Genera un token di almeno 32 caratteri e incollalo nel campo Token di callback. Non scriverlo in chat.",
               "Apri la chat del bot integrations e incolla il testo qui sotto. Non modificare la routine chttr.",
               "Quando il bot mostra la scheda segreto, incolla lo stesso token. Poi copia qui Webhook URL e Authorization header.",
+              "In Auto-review di Grok Bot accetta solo la regola Allow qui sotto: POST unicamente verso la callback di questa istanza.",
               "Lascia Allow write spento. Salva e prova grokbot_list_bots."
+            ],
+            commands: [
+              { label: "Regola Allow da attivare su Grok Bot", value: allow_rule }
             ],
             prompt_label: "Testo da incollare nella chat di integrations",
             prompt_help: "L'URL è già quello di questa istanza. Il testo non contiene il token: quello va solo nel campo qui sotto e nella scheda segreto.",
@@ -98,7 +102,7 @@ module Emcp
             Il token di callback si chiama GROKBOT_CALLBACK_TOKEN. Chiedimelo con una scheda segreto, non in chat, e salvalo
             come hai fatto per la chiave del proxy chttr. Non scriverlo mai nel testo della routine.
 
-            Autorizza in automatico solo le POST verso #{url}.
+            #{allow_rule}
             Mostrami la scheda della routine con Webhook URL, chiave e Authorization header.
           TEXT
         end
@@ -215,6 +219,10 @@ module Emcp
         end
 
         def callback_url = "#{Emcp.public_url}/servers/#{id}/grokbot_callback"
+
+        def allow_rule
+          %(Allow the "Richieste emcp grokbot" routine to send POST requests only to #{callback_url}, using the saved GROKBOT_CALLBACK_TOKEN as the Bearer token.)
+        end
         def webhook_url = cred("GROKBOT_WEBHOOK_URL")
         def webhook_authorization = cred("GROKBOT_WEBHOOK_AUTH")
         def callback_token = cred("GROKBOT_CALLBACK_TOKEN")

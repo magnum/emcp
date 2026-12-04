@@ -33,6 +33,7 @@ class GrokbotServerTest < ActiveSupport::TestCase
 
     assert_includes text, "Richieste emcp grokbot"
     assert_includes text, @server.callback_url
+    assert_includes text, @server.allow_rule
     assert_includes text, "Consentito solo ai bot in questa lista: notes"
     refute_includes text, "webhook-secret"
     refute_includes text, "c" * 32

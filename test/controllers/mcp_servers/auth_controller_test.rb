@@ -44,6 +44,8 @@ class McpServers::AuthControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_match(/Richieste emcp grokbot/, response.body)
     assert_includes response.body, server.callback_url
+    assert_select "code", text: server.allow_rule
+    refute_includes response.body, "/servers/:id/"
     refute_includes response.body, token
     refute_includes response.body, "webhook-secret"
     assert_select "pre.max-h-48", text: /Richieste emcp grokbot/
