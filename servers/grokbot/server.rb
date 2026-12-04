@@ -32,7 +32,7 @@ module Emcp
             steps: [
               "Genera un token di almeno 32 caratteri e incollalo nel campo Token di callback. Non scriverlo in chat.",
               "Apri la chat del bot integrations e incolla il testo qui sotto. Non modificare la routine chttr.",
-              "Quando il bot mostra la scheda segreto, incolla lo stesso token. Poi copia qui Webhook URL e Authorization header.",
+              "Quando il bot mostra la scheda segreto, incolla lo stesso token. Poi copia qui il Webhook URL e solo la chiave del webhook, senza Authorization: e senza Bearer.",
               "In Auto-review di Grok Bot accetta solo la regola Allow qui sotto: POST unicamente verso la callback di questa istanza.",
               "Lascia Allow write spento. Salva e prova grokbot_list_bots."
             ],
@@ -119,10 +119,10 @@ module Emcp
             },
             {
               name: "grokbot_webhook_auth",
-              label: "Authorization header del webhook",
+              label: "Chiave del webhook",
               type: "password",
               required: false,
-              help: "Valore completo dell'header come lo mostra Grok Bot (di solito 'Bearer <chiave>'). Vuoto = non cambiare.",
+              help: "Incolla solo la chiave. Non scrivere Authorization: e non scrivere Bearer: li aggiunge emcp. Vuoto = non cambiare.",
               env: "GROKBOT_WEBHOOK_AUTH"
             },
             {
@@ -224,7 +224,12 @@ module Emcp
           %(Allow the "Richieste emcp grokbot" routine to send POST requests only to #{callback_url}, using the saved GROKBOT_CALLBACK_TOKEN as the Bearer token.)
         end
         def webhook_url = cred("GROKBOT_WEBHOOK_URL")
-        def webhook_authorization = cred("GROKBOT_WEBHOOK_AUTH")
+        def webhook_authorization
+          token = cred("GROKBOT_WEBHOOK_AUTH").sub(/\AAuthorization:\s*/i, "").sub(/\ABearer\s+/i, "")
+          return "" if token.empty?
+
+          "Bearer #{token}"
+        end
         def callback_token = cred("GROKBOT_CALLBACK_TOKEN")
         def write_allowlist = list("GROKBOT_WRITE_ALLOWLIST")
         def read_denylist = list("GROKBOT_READ_DENYLIST")

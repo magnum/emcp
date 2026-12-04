@@ -98,7 +98,7 @@ module Emcp
               label: "Twitter / X access token",
               type: "password",
               required: false,
-              help: "Filled by Retrieve OAuth token, or paste a user access token and Save credentials.",
+              help: "Filled by Retrieve OAuth token, or paste the access token only. Do not include Authorization: or Bearer. Leave blank to keep the saved token.",
               env: "TWITTER_TOKEN",
             },
           ]

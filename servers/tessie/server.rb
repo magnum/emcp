@@ -64,7 +64,7 @@ module Emcp
               label: "API token",
               type: "password",
               required: true,
-              help: "From dash.tessie.com/settings/api. Leave blank to keep a saved token.",
+              help: "Paste only the token from dash.tessie.com/settings/api. Do not include Authorization: or Bearer. Leave blank to keep a saved token.",
               env: "TESSIE_API_TOKEN",
             },
             {

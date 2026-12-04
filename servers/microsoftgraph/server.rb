@@ -80,7 +80,7 @@ module Emcp
               label: "Access token",
               type: "password",
               required: false,
-              help: "Filled by Retrieve OAuth token. Leave blank when saving to keep the current token.",
+              help: "Filled by Retrieve OAuth token, or paste the access token only. Do not include Authorization: or Bearer. Leave blank to keep the current token.",
               env: "MICROSOFTGRAPH_TOKEN",
             },
             {

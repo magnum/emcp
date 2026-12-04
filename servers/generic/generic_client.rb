@@ -116,6 +116,8 @@ module Emcp
 
         def header_value(key, token)
           raise Error, "Token contains invalid characters" if token.match?(/[\r\n]/)
+
+          token = token.sub(/\AAuthorization:\s*/i, "")
           return token unless key.casecmp("authorization").zero?
           return token if token.match?(/\ABearer\s+\S/i)
 

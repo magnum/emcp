@@ -46,6 +46,17 @@ class GrokbotServerTest < ActiveSupport::TestCase
     assert_includes @server.routine_prompt, "Consentito a tutti i bot, perché la lista contiene *."
   end
 
+  test "the webhook authorization is Bearer plus the token only" do
+    @server.persist_credentials!("GROKBOT_WEBHOOK_AUTH" => "secret-value")
+    assert_equal "Bearer secret-value", @server.webhook_authorization
+
+    @server.persist_credentials!("GROKBOT_WEBHOOK_AUTH" => "Bearer secret-value")
+    assert_equal "Bearer secret-value", @server.webhook_authorization
+
+    @server.persist_credentials!("GROKBOT_WEBHOOK_AUTH" => "Authorization: Bearer secret-value")
+    assert_equal "Bearer secret-value", @server.webhook_authorization
+  end
+
   test "a read works while writes are off" do
     @http[:complete] = { "ok" => true, "result" => { "bots" => [ { "id" => "notes" } ] } }
 

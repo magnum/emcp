@@ -51,8 +51,9 @@ allowlist is the only set of bots that can receive a message. An empty
 allowlist means nobody. `*` means every bot. Bots on the read denylist cannot be read. Put
 `integrations` on that denylist until the proxy key in that chat is rotated.
 
-The webhook URL must be `https`. The Authorization value is the full header
-shown by Grok Bot. Webhook and callback secrets stay in the instance form.
+The webhook URL must be `https`. The webhook field takes the key only.
+Do not include `Authorization:` or `Bearer`. EmCP sends `Authorization: Bearer <key>`.
+Webhook and callback secrets stay in the instance form.
 Empty secret fields mean "leave unchanged".
 
 The Auth page shows the message to paste into the `integrations` bot. It

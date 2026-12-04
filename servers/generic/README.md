@@ -24,7 +24,7 @@ Only token / API key for now.
 | Send token | `header` or `query`. |
 | Token key | Header name, or query parameter name. |
 
-A blank key means `Authorization` for a header and `api_key` for a query string. The `Authorization` header is sent as `Bearer <token>` unless the token already starts with `Bearer`. Any other header name sends the raw token. The query string is appended to the MCP URL.
+A blank key means `Authorization` for a header and `api_key` for a query string. Paste the token only. The `Authorization` header is sent as `Bearer <token>`. Any other header name sends the raw token. The query string is appended to the MCP URL.
 
 Remote tools are marked as writes. They stay disabled until **Allow write** is on for this instance, because the proxy cannot tell which remote tools only read. The Context that proxies this instance also has to allow writes.
 

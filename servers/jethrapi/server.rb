@@ -48,7 +48,7 @@ module Emcp
               label: "API token",
               type: "password",
               required: true,
-              help: "Token from the emcp application in Jet HR. Leave blank to keep the saved token.",
+              help: "Paste only the token from the emcp application in Jet HR. Do not include Authorization: or Bearer. Leave blank to keep the saved token.",
               env: "JETHR_API_TOKEN",
             },
             {

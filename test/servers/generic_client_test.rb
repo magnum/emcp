@@ -26,6 +26,12 @@ class GenericClientTest < ActiveSupport::TestCase
     assert_equal "Bearer #{TOKEN}", options[:headers]["Authorization"]
   end
 
+  test "a pasted Authorization label is not sent as part of the value" do
+    options = capture(token_in: "header", token: "Authorization: Bearer #{TOKEN}")
+
+    assert_equal "Bearer #{TOKEN}", options[:headers]["Authorization"]
+  end
+
   test "a custom header sends the raw token" do
     options = capture(token_in: "header", token_key: "X-Api-Key")
 

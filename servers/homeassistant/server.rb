@@ -58,7 +58,7 @@ module Emcp
               label: "Long-lived access token",
               type: "password",
               required: true,
-              help: "From HA profile → Long-Lived Access Tokens. Leave blank to keep a saved token.",
+              help: "Paste only the token from HA profile → Long-Lived Access Tokens. Do not include Authorization: or Bearer. Leave blank to keep a saved token.",
               env: "HASS_TOKEN",
             },
           ]

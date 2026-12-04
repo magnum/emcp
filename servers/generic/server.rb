@@ -81,7 +81,7 @@ module Emcp
               label: "Token",
               type: "password",
               required: true,
-              help: "API key or bearer token. Leave blank to keep the saved token.",
+              help: "Paste only the token. Do not include Authorization: or Bearer. Leave blank to keep the saved token.",
               env: "GENERIC_TOKEN",
             },
             {
