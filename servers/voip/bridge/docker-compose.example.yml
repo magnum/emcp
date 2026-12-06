@@ -1,0 +1,13 @@
+# Echo test: put ECHO=true in .env (chmod 600), then dial extension 777.
+# Leave ECHO unset in production. The bridge is not part of the emcp Kamal image.
+services:
+  voip-bridge:
+    image: ghcr.io/magnum/emcp-voip-bridge:latest   # o build: .
+    restart: unless-stopped
+    network_mode: host          # ARI e AudioSocket su 127.0.0.1, niente NAT docker
+    env_file: .env              # chmod 600
+    volumes:
+      - ./config:/config:ro
+      - ./data:/data
+      - /var/lib/asterisk/sounds/custom:/asterisk-sounds
+    healthcheck: {test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8443/healthz"], interval: 30s}
