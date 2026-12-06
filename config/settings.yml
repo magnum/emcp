@@ -94,12 +94,6 @@ servers:
     allow_write: false
     timeout: 30
     max_chars: 12000
-  grokbot:
-    allow_write: false
-    timeout: 15
-    max_chars: 30000
-    allow_eval: false
-    heartbeat: 15
   voip:
     allow_write: false
     timeout: 10
