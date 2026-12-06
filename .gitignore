@@ -54,3 +54,4 @@ config/environments/*.local.yml
 /servers/voip/bridge/voip-bridge
 /servers/whatsapp/bridge/store/
 
+.agents/skills/37signals-rails
