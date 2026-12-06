@@ -48,6 +48,8 @@ Rails.application.routes.draw do
       post "inbound_messages", to: "mcp_servers/whatsapp/inbound_messages#create", as: :inbound_messages
       post "basecamp_events/:token", to: "mcp_servers/basecamp/events#create", as: :basecamp_events
       post "grokbot_callback", to: "mcp_servers/grokbot/callbacks#create", as: :grokbot_callback
+      post "voip_events", to: "mcp_servers/voip/events#create", as: :voip_events
+      post "voip_callback", to: "mcp_servers/voip/callbacks#create", as: :voip_callback
       get "browser/extension.zip", to: "mcp_servers/browser/extensions#show", as: :browser_extension, format: false
 
       post "oauth", to: "mcp_servers/provider_oauth#create", as: :provider_oauth

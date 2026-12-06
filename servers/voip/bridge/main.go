@@ -1,0 +1,50 @@
+package main
+
+import (
+	"context"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+)
+
+func main() {
+	cfg, err := Load()
+	if err != nil {
+		log.Print(err.Error())
+		os.Exit(1)
+	}
+	if err := run(context.Background(), cfg); err != nil {
+		log.Print(err.Error())
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, cfg Config) error {
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	registry := NewRegistry()
+	metrics := NewMetrics()
+	audio, err := net.Listen("tcp", cfg.AudioSocketListen)
+	if err != nil {
+		return err
+	}
+	defer audio.Close()
+	go (&AudioSocket{Registry: registry, Metrics: metrics}).Serve(audio)
+
+	server := &http.Server{
+		Addr:    cfg.APIListen,
+		Handler: (&API{Config: cfg, Registry: registry, Metrics: metrics}).Handler(),
+	}
+	go func() { _ = server.ListenAndServe() }()
+	defer server.Close()
+
+	if cfg.ARIURL != "" {
+		go (&ARI{Config: cfg, Registry: registry, Metrics: metrics}).RunEvents(ctx)
+	}
+	<-ctx.Done()
+	return nil
+}
