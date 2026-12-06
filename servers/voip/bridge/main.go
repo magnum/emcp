@@ -45,6 +45,26 @@ func run(ctx context.Context, cfg Config) error {
 	if cfg.ARIURL != "" {
 		go (&ARI{Config: cfg, Registry: registry, Metrics: metrics}).RunEvents(ctx)
 	}
+	if cfg.EmcpWSURL != "" {
+		go NewControl(cfg, registry, metrics).Run(ctx)
+	}
+	if cfg.EmcpPublicURL != "" {
+		go measurePublicRTT(ctx, cfg.EmcpPublicURL, metrics)
+	}
 	<-ctx.Done()
 	return nil
+}
+
+func measurePublicRTT(ctx context.Context, base string, metrics *Metrics) {
+	samples, err := MeasureHTTP(ctx, base+"/up", 10)
+	if err != nil || ctx.Err() != nil {
+		return
+	}
+	for _, sample := range samples {
+		metrics.ObserveRTT(sample)
+	}
+	p50, p95, ok := metrics.RTT()
+	if ok {
+		log.Printf("emcp http rtt p50=%.1fms p95=%.1fms", p50, p95)
+	}
 }

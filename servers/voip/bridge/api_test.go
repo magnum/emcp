@@ -10,19 +10,18 @@ import (
 )
 
 func TestAPIHealthMetricsAndCalls(t *testing.T) {
-	token := strings.Repeat("b", 32)
 	reg := NewRegistry()
 	reg.Up(Call{ID: "c-" + strings.Repeat("a", 32), Direction: "inbound", From: "+390000000000", To: "777", Started: time.Now().UTC().Add(-2 * time.Second)})
 	metrics := NewMetrics()
 	for n := 1; n <= 100; n++ {
 		metrics.ObserveTurn(float64(n))
 	}
-	api := &API{Config: Config{BridgeToken: token, Echo: true}, Registry: reg, Metrics: metrics}
+	api := &API{Config: Config{BridgeToken: strings.Repeat("b", 32), Echo: true}, Registry: reg, Metrics: metrics}
 	server := httptest.NewServer(api.Handler())
 	defer server.Close()
 
 	health := getJSON(t, server.URL+"/healthz", "")
-	if health["ok"] != true || health["echo"] != true || health["ari"] != "disabled" {
+	if health["ok"] != true || health["echo"] != true || health["ari"] != "disabled" || health["emcp_ws"] != false {
 		t.Fatalf("%v", health)
 	}
 	body := getRaw(t, server.URL+"/metrics", "")
@@ -38,13 +37,8 @@ func TestAPIHealthMetricsAndCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if res.StatusCode != http.StatusUnauthorized {
+	if res.StatusCode != http.StatusNotFound {
 		t.Fatalf("status %d", res.StatusCode)
-	}
-	listed := getJSON(t, server.URL+"/calls?active=1&limit=10", token)
-	calls, _ := listed["calls"].([]any)
-	if len(calls) != 1 {
-		t.Fatalf("%v", listed)
 	}
 }
 

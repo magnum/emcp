@@ -48,7 +48,6 @@ Rails.application.routes.draw do
       post "inbound_messages", to: "mcp_servers/whatsapp/inbound_messages#create", as: :inbound_messages
       post "basecamp_events/:token", to: "mcp_servers/basecamp/events#create", as: :basecamp_events
       post "grokbot_callback", to: "mcp_servers/grokbot/callbacks#create", as: :grokbot_callback
-      post "voip_events", to: "mcp_servers/voip/events#create", as: :voip_events
       post "voip_callback", to: "mcp_servers/voip/callbacks#create", as: :voip_callback
       get "browser/extension.zip", to: "mcp_servers/browser/extensions#show", as: :browser_extension, format: false
 
@@ -69,6 +68,7 @@ Rails.application.routes.draw do
 
   # MCP host URLs stay unlocalized for connector compatibility.
   scope "/servers/:type_code/:id", as: :instance do
+    get "bridge_ws", to: "mcp_servers/voip/bridge_sockets#show", as: :voip_bridge_ws
     post "mcp", to: "mcp_servers/mcp#create", as: :mcp
     match "mcp", to: "mcp_servers/mcp#options", via: :options
     get "mcp", to: "mcp_servers/mcp#method_not_allowed"

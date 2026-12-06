@@ -1,8 +1,10 @@
 # VoIP
 
-Telephone calls through Asterisk ARI and a Go voice bridge that stays next to the PBX. The live audio path is PBX, bridge, realtime model. Grok Bot is out of band and is never on the critical path.
+Telephone calls through Asterisk ARI and a Go voice bridge that runs on the PBX host. The live audio path is PBX, bridge, realtime model. Grok Bot is out of band and is never on the critical path.
 
-Phase 0 exposes `voip_list_calls` and `voip_call_status`. Both return as soon as the bridge answers. Outbound calls, the realtime session, and inbound policy come in later phases.
+The bridge opens `wss://emcp.it/servers/voip/<id>/bridge_ws` and keeps it open. emcp does not call the bridge over HTTP. `/healthz` and `/metrics` listen on `127.0.0.1:8443` only.
+
+Phase 0 exposes `voip_list_calls` and `voip_call_status`. Both read the last state the bridge sent. They answer with `bridge_connected: false` when the socket is down.
 
 MCP endpoint:
 
@@ -10,16 +12,15 @@ MCP endpoint:
 ${EMCP_PUBLIC_URL}/servers/voip/<id>/mcp
 ```
 
-Bridge to emcp:
+Bridge to emcp, one JSON object per frame. The bridge sends `Authorization: Bearer <VOIP_BRIDGE_TOKEN>`. A proxy that strips that header can use the subprotocol `emcp-voip.<token>` instead. A second handshake for the same instance replaces the previous socket.
 
 ```
-POST ${EMCP_PUBLIC_URL}/servers/<numeric id>/voip_events
-X-Bridge-Token: <VOIP_BRIDGE_TOKEN>
-X-Voip-Timestamp: <unix seconds>
-X-Voip-Signature: sha256=<HMAC-SHA256(token, timestamp + "." + raw body)>
+{"type":"hello","version":"0.1.0","activeCalls":[]}
+{"type":"ping","ts":1710000000000}
+{"type":"event","eventId":"evt-1","name":"call.ended","callId":"c-..."}
 ```
 
-A timestamp more than 300 seconds off, a bad signature, or a repeated `eventId` is rejected. The body is not written to the log.
+emcp answers `pong`, `policy_sync` (allowlists and whether a PIN is required, never the PIN), and `ack`. An `eventId` is accepted once. Events are not forwarded to Grok Bot until the outbound-call phase.
 
 Grok Bot routine callback:
 
@@ -28,19 +29,30 @@ POST ${EMCP_PUBLIC_URL}/servers/<numeric id>/voip_callback
 Authorization: Bearer <VOIP_CALLBACK_TOKEN>
 ```
 
-`requestId` is accepted once, and only while that request is still pending. The auth page shows the routine text and the Auto-review Allow rule. Neither contains the token.
+`requestId` is accepted once, and only while that request is still pending. The auth page shows the routine text, the WebSocket URL, and the Auto-review Allow rule. None of them contains the token.
 
 Empty caller and destination allowlists mean nobody. Allow write stays off until outbound calls are tested.
 
-The bridge lives in `bridge/` and is not part of the Kamal image. Build and run it beside Asterisk:
+The bridge lives in `bridge/` and is not part of the Kamal image. Build and run it beside Asterisk, with `network_mode: host`:
 
 ```
 cd servers/voip/bridge && go build -o voip-bridge .
 ```
 
-Echo check (needs the real PBX): set `ECHO=true` in the bridge env, then from a phone dial extension 777. The bridge sends the AudioSocket frames it receives back to Asterisk. Confirm the app is registered with:
+`ARI_URL=http://127.0.0.1:8088/ari`, `ARI_USER=bot1`, and the password only in the bridge env. AudioSocket listens on `127.0.0.1:9092`. `EMCP_BRIDGE_WS_URL` is the URL shown on the auth page.
+
+Echo check, including while emcp is unreachable: set `ECHO=true`, then dial extension 777. Confirm the app with:
 
 ```
 asterisk -rx "ari show apps"
 asterisk -rx "module show like audiosocket"
+asterisk -rx "http show status"
 ```
+
+RTT from srv2 to the NAS is not filled in from a developer machine. On srv2:
+
+```
+for i in $(seq 20); do curl -o /dev/null -s -w '%{time_total}\n' https://emcp.it/up; done
+```
+
+With the bridge running and `EMCP_PUBLIC_URL=https://emcp.it`, the same samples are on `http://127.0.0.1:8443/healthz` as `emcp_rtt_ms_p50` and `emcp_rtt_ms_p95`. An MCP `initialize` against the voice context is a second sample, once that context and its key exist. Those numbers go on the "RTT srv2 → emcp.it" row of the latency budget. They are not added to a simple spoken turn.

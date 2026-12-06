@@ -14,6 +14,14 @@
     <p class="rounded-lg border px-4 py-2 font-semibold <%= status[:authenticated] ? "border-emerald-700 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950" : "border-amber-700 bg-amber-50 dark:border-amber-400 dark:bg-amber-950" %>">
       <%= status[:authenticated] ? "Authenticated" : "Not authenticated" %>
     </p>
+    <% if status.key?(:bridge_connected) %>
+      <p class="max-w-md text-stone-700 dark:text-stone-300">
+        Bridge <%= status[:bridge_connected] ? "collegato" : "non collegato" %>
+        <% if status[:last_heartbeat_at].present? %>
+          · ultimo heartbeat <%= status[:last_heartbeat_at] %>
+        <% end %>
+      </p>
+    <% end %>
     <% unless status[:authenticated] %>
       <% detail = status[:token_error].presence || status[:error].presence || status[:credentials_file_error].presence %>
       <% if detail.present? %>

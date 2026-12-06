@@ -15,12 +15,28 @@ const sampleCap = 512
 type Metrics struct {
 	Echoed atomic.Uint64
 	ARIUp  atomic.Uint32
+	EmcpUp atomic.Uint32
 	turns  *latency
 	tools  *latency
+	rtt    *latency
+	rttOK  atomic.Bool
 }
 
 func NewMetrics() *Metrics {
-	return &Metrics{turns: newLatency(), tools: newLatency()}
+	return &Metrics{turns: newLatency(), tools: newLatency(), rtt: newLatency()}
+}
+
+func (m *Metrics) ObserveRTT(ms float64) {
+	m.rtt.Observe(ms)
+	m.rttOK.Store(true)
+}
+
+func (m *Metrics) RTT() (p50, p95 float64, ok bool) {
+	if !m.rttOK.Load() {
+		return 0, 0, false
+	}
+	p50, p95, _, _ = m.rtt.snapshot()
+	return p50, p95, true
 }
 
 func (m *Metrics) ObserveTurn(ms float64) { m.turns.Observe(ms) }
@@ -30,7 +46,8 @@ func (m *Metrics) Text() string {
 	return m.turns.prom("turn_latency_ms", "Milliseconds from speech_stopped to the first audio frame sent to Asterisk.") +
 		m.tools.prom("tool_latency_ms", "Milliseconds a fast tool took inside the bridge.") +
 		fmt.Sprintf("# TYPE audiosocket_frames_echoed_total counter\naudiosocket_frames_echoed_total %d\n", m.Echoed.Load()) +
-		fmt.Sprintf("# TYPE ari_up gauge\nari_up %d\n", m.ARIUp.Load())
+		fmt.Sprintf("# TYPE ari_up gauge\nari_up %d\n", m.ARIUp.Load()) +
+		fmt.Sprintf("# TYPE emcp_ws gauge\nemcp_ws %d\n", m.EmcpUp.Load())
 }
 
 type latency struct {
