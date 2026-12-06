@@ -42,11 +42,16 @@ func run(ctx context.Context, cfg Config) error {
 	go func() { _ = server.ListenAndServe() }()
 	defer server.Close()
 
+	control := NewControl(cfg, registry, metrics)
+	outbound := &Outbound{Config: cfg, Registry: registry, Events: control}
+	ari := &ARI{Config: cfg, Registry: registry, Metrics: metrics, Outbound: outbound}
+	outbound.ARI = ari
+	control.Outbound = outbound
 	if cfg.ARIURL != "" {
-		go (&ARI{Config: cfg, Registry: registry, Metrics: metrics}).RunEvents(ctx)
+		go ari.RunEvents(ctx)
 	}
 	if cfg.EmcpWSURL != "" {
-		go NewControl(cfg, registry, metrics).Run(ctx)
+		go control.Run(ctx)
 	}
 	if cfg.EmcpPublicURL != "" {
 		go measurePublicRTT(ctx, cfg.EmcpPublicURL, metrics)

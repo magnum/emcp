@@ -23,6 +23,10 @@ module Emcp
 
           BridgeRegistry.status(@server.id, call_id)
         end
+
+        def command(op, args)
+          BridgeRegistry.command!(@server.id, op, args)
+        end
       end
     end
   end

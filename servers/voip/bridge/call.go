@@ -75,6 +75,59 @@ func (r *Registry) BindMedia(callID, mediaID string) {
 	}
 }
 
+func (r *Registry) CountActive() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	count := 0
+	for _, call := range r.calls {
+		if call.State == "up" || call.State == "dialing" || call.State == "ringing" {
+			count++
+		}
+	}
+	return count
+}
+
+func (r *Registry) BindChannel(id, channelID string, answered bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	call := r.calls[id]
+	if call == nil {
+		return
+	}
+	call.ChannelID = channelID
+	if channelID != "" {
+		r.channels[channelID] = id
+	}
+	if answered {
+		call.State = "up"
+	}
+}
+
+func (r *Registry) CallIDForChannel(channelID string) (string, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	id, ok := r.channels[channelID]
+	return id, ok
+}
+
+func (r *Registry) Finish(id, reason string) (Call, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	call := r.calls[id]
+	if call == nil || call.State == "ended" || call.State == "failed" {
+		return Call{}, false
+	}
+	switch reason {
+	case "originate_failed", "tts_failed", "answer_failed", "play_failed", "no_answer":
+		call.State = "failed"
+	default:
+		call.State = "ended"
+	}
+	call.Ended = time.Now().UTC()
+	call.EndReason = reason
+	return *call, true
+}
+
 func (r *Registry) End(id, reason string) {
 	if id == "" {
 		return
@@ -112,7 +165,7 @@ func (r *Registry) List(activeOnly bool, limit int) []Call {
 	defer r.mu.Unlock()
 	out := make([]Call, 0, len(r.calls))
 	for _, call := range r.calls {
-		if activeOnly && call.State != "up" {
+		if activeOnly && call.State != "up" && call.State != "dialing" && call.State != "ringing" {
 			continue
 		}
 		out = append(out, *call)

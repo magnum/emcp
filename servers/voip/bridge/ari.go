@@ -23,6 +23,7 @@ type ARI struct {
 	HTTP     *http.Client
 	Registry *Registry
 	Metrics  *Metrics
+	Outbound *Outbound
 }
 
 type stasisEvent struct {
@@ -91,13 +92,31 @@ func (a *ARI) HandleMessage(ctx context.Context, data []byte) {
 	}
 	switch event.Type {
 	case "StasisStart":
-		if !a.Config.Echo || skipMediaChannel(event.Channel.Name) {
+		if skipMediaChannel(event.Channel.Name) {
+			return
+		}
+		if a.Outbound != nil && a.Outbound.HandleStasis(ctx, event) {
+			return
+		}
+		if !a.Config.Echo {
 			return
 		}
 		if err := a.attachEcho(ctx, event); err != nil {
 			return
 		}
-	case "StasisEnd", "ChannelHangupRequest":
+	case "PlaybackFinished":
+		var playback struct {
+			Playback struct {
+				ID string `json:"id"`
+			} `json:"playback"`
+		}
+		if json.Unmarshal(data, &playback) == nil && a.Outbound != nil {
+			a.Outbound.HandlePlayback(ctx, playback.Playback.ID)
+		}
+	case "StasisEnd", "ChannelHangupRequest", "ChannelDestroyed":
+		if a.Outbound != nil && a.Outbound.HandleGone(event.Channel.ID) {
+			return
+		}
 		a.Registry.EndChannel(event.Channel.ID, strings.ToLower(event.Type))
 	}
 }
@@ -221,7 +240,9 @@ func (a *ARI) do(ctx context.Context, method, path string, payload any) ([]byte,
 	}
 	client := a.HTTP
 	if client == nil {
-		client = &http.Client{Timeout: 3 * time.Second}
+		// Originate waits for Asterisk to create the channel, not for the answer.
+		// The tool ack has already been sent on the other side of this call.
+		client = &http.Client{Timeout: 35 * time.Second}
 	}
 	resp, err := client.Do(req)
 	if err != nil {

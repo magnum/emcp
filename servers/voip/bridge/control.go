@@ -25,6 +25,7 @@ type Control struct {
 	Config   Config
 	Registry *Registry
 	Metrics  *Metrics
+	Outbound *Outbound
 	unit     time.Duration
 
 	mu      sync.Mutex
@@ -201,6 +202,27 @@ func (c *Control) answer(ctx context.Context, conn *websocket.Conn, message map[
 		} else {
 			ack["result"] = view(call, time.Now().UTC())
 		}
+	case "start":
+		args, _ := message["args"].(map[string]any)
+		if c.Outbound == nil {
+			ack["ok"] = false
+			ack["error"] = "unsupported"
+			break
+		}
+		result, err := c.Outbound.Prepare(args)
+		if err != nil {
+			ack["ok"] = false
+			ack["error"] = err.Error()
+			break
+		}
+		ack["result"] = result
+		if err := writeMessage(ctx, conn, ack); err != nil {
+			return
+		}
+		if id, _ := result["call_id"].(string); id != "" {
+			c.Outbound.Begin(id)
+		}
+		return
 	default:
 		ack["ok"] = false
 		ack["error"] = "unsupported"

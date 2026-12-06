@@ -20,7 +20,9 @@ Bridge to emcp, one JSON object per frame. The bridge sends `Authorization: Bear
 {"type":"event","eventId":"evt-1","name":"call.ended","callId":"c-..."}
 ```
 
-emcp answers `pong`, `policy_sync` (allowlists and whether a PIN is required, never the PIN), and `ack`. An `eventId` is accepted once. Events are not forwarded to Grok Bot until the outbound-call phase.
+emcp answers `pong`, `policy_sync` (allowlists and whether a PIN is required, never the PIN), and `ack`. An `eventId` is accepted once. `call.ended`, `call.failed`, and `call.request` are forwarded to the Grok Bot webhook in the background. `call.started` stays in the cache.
+
+Phase 1 is announce only. `voip_call_start` needs `mode: "announce"` and `announce_text`. `conversation` is rejected until the realtime session exists. The bridge writes an 8 kHz wav with `espeak-ng` into `/var/lib/asterisk/sounds/custom` (mounted at `/asterisk-sounds`, owned by uid 65534) and plays `sound:custom/emcp-...` while the channel stays in Stasis. `OUTBOUND_ENDPOINT_TEMPLATE` defaults to `PJSIP/{number}@trunk-uscita`. `{number}` is the E.164 digits without the leading plus. Set it to the trunk this PBX actually uses. No new inbound port is required.
 
 Grok Bot routine callback:
 

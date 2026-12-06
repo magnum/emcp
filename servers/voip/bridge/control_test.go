@@ -36,11 +36,17 @@ func TestLoadDefaultsToLoopbackAndBot1(t *testing.T) {
 	t.Setenv("METRICS_LISTEN", "")
 	t.Setenv("API_LISTEN", "")
 	t.Setenv("ARI_USER", "")
+	t.Setenv("OUTBOUND_ENDPOINT_TEMPLATE", "")
+	t.Setenv("ASTERISK_SOUNDS_DIR", "")
+	t.Setenv("ANNOUNCE_VOICE", "")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.AudioSocketListen != "127.0.0.1:9092" || cfg.AudioSocketAdvertise != "127.0.0.1:9092" || cfg.APIListen != "127.0.0.1:8443" || cfg.ARIUser != "bot1" {
+		t.Fatalf("%+v", cfg)
+	}
+	if cfg.OutboundEndpoint != "PJSIP/{number}@trunk-uscita" || cfg.SoundsDir != "/asterisk-sounds" || cfg.AnnounceVoice != "it" {
 		t.Fatalf("%+v", cfg)
 	}
 }

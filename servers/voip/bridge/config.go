@@ -26,6 +26,9 @@ type Config struct {
 	EmcpPublicURL        string
 	WSHeartbeat          time.Duration
 	WSReconnectMax       time.Duration
+	OutboundEndpoint     string
+	SoundsDir            string
+	AnnounceVoice        string
 }
 
 func Load() (Config, error) {
@@ -43,6 +46,9 @@ func Load() (Config, error) {
 		EmcpPublicURL:        strings.TrimRight(strings.TrimSpace(os.Getenv("EMCP_PUBLIC_URL")), "/"),
 		WSHeartbeat:          secondsEnv("WS_HEARTBEAT_S", 15*time.Second),
 		WSReconnectMax:       secondsEnv("WS_RECONNECT_MAX_S", 30*time.Second),
+		OutboundEndpoint:     getenv("OUTBOUND_ENDPOINT_TEMPLATE", "PJSIP/{number}@trunk-uscita"),
+		SoundsDir:            getenv("ASTERISK_SOUNDS_DIR", "/asterisk-sounds"),
+		AnnounceVoice:        getenv("ANNOUNCE_VOICE", "it"),
 	}
 	if len(cfg.BridgeToken) < 32 {
 		return Config{}, errors.New("BRIDGE_TOKEN must be at least 32 characters")

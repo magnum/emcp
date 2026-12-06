@@ -10,7 +10,8 @@ module Emcp
       class BridgeRegistry
         STALE_AFTER = 45
         EVENT_ID = /\A[A-Za-z0-9_-]{1,80}\z/
-        CALL_FIELDS = %w[call_id direction from to state started_at ended_at end_reason channel_id duration_s pending_requests].freeze
+        CALL_FIELDS = %w[call_id direction from to state started_at ended_at end_reason channel_id duration_s summary pending_requests].freeze
+        ACTIVE_STATES = %w[dialing ringing up].freeze
 
         Snapshot = Data.define(:connected, :calls, :last_heartbeat_at)
 
@@ -23,7 +24,7 @@ module Emcp
             @instance = new
           end
 
-          delegate :attach, :detach, :snapshot, :list, :status, :command!, :hello, :heartbeat, :accept_event, :acknowledge, to: :instance
+          delegate :attach, :detach, :snapshot, :list, :status, :command!, :hello, :heartbeat, :active_count, :upsert_call, :accept_event, :acknowledge, to: :instance
         end
 
         def initialize
@@ -71,7 +72,7 @@ module Emcp
         def list(server_id, active_only:, limit:)
           snap = snapshot(server_id)
           calls = snap.calls
-          calls = calls.select { |call| call["state"] == "up" } if active_only
+          calls = calls.select { |call| ACTIVE_STATES.include?(call["state"]) } if active_only
           { "bridge_connected" => snap.connected, "calls" => calls.first(limit) }
         end
 
@@ -115,6 +116,18 @@ module Emcp
 
         def heartbeat(server_id)
           @mutex.synchronize { @heartbeats[server_id] = Time.now }
+        end
+
+        def active_count(server_id)
+          snapshot(server_id).calls.count { |call| ACTIVE_STATES.include?(call["state"]) }
+        end
+
+        def upsert_call(server_id, call)
+          @mutex.synchronize do
+            calls = (@calls[server_id] ||= {})
+            current = calls[call["call_id"]] || { "pending_requests" => [] }
+            calls[call["call_id"]] = current.merge(call.slice(*CALL_FIELDS))
+          end
         end
 
         def accept_event(server_id, message)
@@ -173,13 +186,17 @@ module Emcp
           calls = (@calls[server_id] ||= {})
           current = calls[call_id] || { "call_id" => call_id, "pending_requests" => [] }
           name = message["name"].to_s
-          state = { "call.started" => "up", "call.inbound" => "up", "call.ended" => "ended", "call.failed" => "failed" }[name]
-          current["state"] = state if state
+          state = { "call.started" => "dialing", "call.inbound" => "up", "call.ended" => "ended", "call.failed" => "failed" }[name]
+          if state && !(current["state"] == "up" && state == "dialing")
+            current["state"] = state
+          end
           current["direction"] = message["direction"] if message["direction"]
           current["from"] = message["from"] if message["from"]
           current["to"] = message["to"] if message["to"]
           current["ended_at"] = message["endedAt"] if message["endedAt"]
-          current["end_reason"] = message["reason"] if message["reason"]
+          current["end_reason"] = message["endReason"] || message["reason"] if message["endReason"] || message["reason"]
+          current["summary"] = message["summary"] if message["summary"]
+          current["duration_s"] = message["durationS"] if message["durationS"]
           calls[call_id] = current
         end
       end

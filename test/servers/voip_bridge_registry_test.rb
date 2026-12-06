@@ -16,7 +16,7 @@ class VoipBridgeRegistryTest < ActiveSupport::TestCase
   teardown do
     Rails.cache = @original_cache
     Emcp::Servers::Voip::BridgeRegistry.reset!
-    %w[VOIP_BRIDGE_TOKEN VOIP_INBOUND_PIN].each { |key| ENV.delete(key) }
+    %w[VOIP_BRIDGE_TOKEN VOIP_INBOUND_PIN VOIP_GROKBOT_WEBHOOK_URL VOIP_GROKBOT_WEBHOOK_AUTH VOIP_DEST_ALLOWLIST VOIP_MAX_CALLS_PER_DAY VOIP_MAX_CONCURRENT].each { |key| ENV.delete(key) }
     @client_threads&.each { |thread| thread.kill }
     @sockets&.each { |socket| socket.close rescue nil }
   end
@@ -77,6 +77,119 @@ class VoipBridgeRegistryTest < ActiveSupport::TestCase
     worker.join(2)
 
     assert_equal({ "state" => "up" }, result)
+  end
+
+  test "an event is forwarded once and a dialing call stays visible" do
+    @server.persist_credentials!(
+      "VOIP_GROKBOT_WEBHOOK_URL" => "https://example.test/hook",
+      "VOIP_GROKBOT_WEBHOOK_AUTH" => "d" * 32,
+    )
+    client = connect
+    pop_message(client)
+    call_id = "c-#{'a' * 32}"
+    client.driver.text(JSON.generate({ "type" => "event", "eventId" => "evt-start", "name" => "call.started", "callId" => call_id }))
+    assert_equal true, JSON.parse(pop_message(client))["ok"]
+    assert_equal 0, Webhook.where(webhookable: @server).count
+    assert_equal "dialing", Emcp::Servers::Voip::BridgeRegistry.list(@server.id, active_only: true, limit: 10)["calls"].first["state"]
+
+    ended = { "type" => "event", "eventId" => "evt-end", "name" => "call.ended", "callId" => call_id, "to" => "+390000000000", "summary" => "avviso" }
+    client.driver.text(JSON.generate(ended))
+    assert_equal true, JSON.parse(pop_message(client))["ok"]
+    client.driver.text(JSON.generate(ended))
+    assert_equal "replay", JSON.parse(pop_message(client))["error"]
+
+    rows = Webhook.where(webhookable: @server)
+    assert_equal 1, rows.count
+    assert_includes rows.first.body, "call.ended"
+    refute_includes rows.first.body, "1234"
+    assert_equal "ended", Emcp::Servers::Voip::BridgeRegistry.status(@server.id, call_id)["state"]
+  end
+
+  test "voip_call_start checks the allowlist before the socket and keeps the daily slot" do
+    @server.update!(allow_write: true)
+    @server.persist_credentials!(
+      "VOIP_DEST_ALLOWLIST" => "+390000000000",
+      "VOIP_MAX_CALLS_PER_DAY" => "1",
+      "VOIP_MAX_CONCURRENT" => "1",
+    )
+    client = connect
+    pop_message(client)
+    Emcp::Servers::Voip::BridgeRegistry.hello(@server.id, [ { "call_id" => "c-#{'d' * 32}", "state" => "dialing", "direction" => "outbound" } ])
+    error = assert_raises(Emcp::Servers::Voip::Client::Error) do
+      @server.start_outbound(to: "+390000000000", purpose: "avviso", mode: "announce", announce_text: "ciao")
+    end
+    assert_equal "C'è già una chiamata in corso", error.message
+    assert_nil client.messages.pop(timeout: 0.05)
+    Emcp::Servers::Voip::BridgeRegistry.hello(@server.id, [])
+    @server.persist_credentials!("VOIP_MAX_CONCURRENT" => "2")
+    client = connect
+    pop_message(client)
+
+    assert_raises(SecurityError) do
+      @server.update!(allow_write: false)
+      @server.call_tool("voip_call_start", { "to" => "+390000000000", "purpose" => "avviso", "mode" => "announce", "announce_text" => "ciao" })
+    end
+    @server.update!(allow_write: true)
+    error = assert_raises(Emcp::Servers::Voip::Client::Error) do
+      @server.start_outbound(to: "+390000000000", purpose: "avviso", mode: "conversation", announce_text: "ciao")
+    end
+    assert_equal "In questa fase mode deve essere announce", error.message
+    error = assert_raises(Emcp::Servers::Voip::Client::Error) do
+      @server.start_outbound(to: "+390000000001", purpose: "avviso", mode: "announce", announce_text: "ciao")
+    end
+    assert_equal "Destinazione fuori allowlist", error.message
+    assert_nil client.messages.pop(timeout: 0.05)
+
+    result = nil
+    worker = Thread.new do
+      result = @server.start_outbound(to: "00390000000000", purpose: "avviso", mode: "announce", announce_text: "ciao")
+    end
+    command = JSON.parse(pop_message(client))
+    assert_equal "start", command["op"]
+    assert_equal "+390000000000", command["args"]["to"]
+    assert_equal "announce", command["args"]["mode"]
+    client.driver.text(JSON.generate({
+      "type" => "ack", "commandId" => command["commandId"], "ok" => true,
+      "result" => { "call_id" => "c-#{'b' * 32}", "status" => "dialing" }
+    }))
+    worker.join(2)
+    assert_equal "dialing", result["status"]
+    assert_equal [ "c-#{'b' * 32}" ], Emcp::Servers::Voip::BridgeRegistry.list(@server.id, active_only: true, limit: 10)["calls"].map { |call| call["call_id"] }
+
+    error = assert_raises(Emcp::Servers::Voip::Client::Error) do
+      @server.start_outbound(to: "+390000000000", purpose: "avviso", mode: "announce", announce_text: "ciao")
+    end
+    assert_match(/massimo di 1/, error.message)
+    assert_nil client.messages.pop(timeout: 0.05)
+  end
+
+  test "a rejected ack gives the daily slot back" do
+    @server.persist_credentials!("VOIP_DEST_ALLOWLIST" => "+390000000000", "VOIP_MAX_CALLS_PER_DAY" => "1")
+    client = connect
+    pop_message(client)
+    error = nil
+    worker = Thread.new do
+      @server.start_outbound(to: "+390000000000", purpose: "avviso", mode: "announce", announce_text: "ciao")
+    rescue Emcp::Servers::Voip::Client::Error => raised
+      error = raised
+    end
+    command = JSON.parse(pop_message(client))
+    client.driver.text(JSON.generate({ "type" => "ack", "commandId" => command["commandId"], "ok" => false, "error" => "tts_unavailable" }))
+    worker.join(2)
+    assert_equal "tts_unavailable", error.message
+
+    result = nil
+    again = Thread.new do
+      result = @server.start_outbound(to: "+390000000000", purpose: "avviso", mode: "announce", announce_text: "ciao")
+    end
+    second = JSON.parse(pop_message(client))
+    assert_equal "start", second["op"]
+    client.driver.text(JSON.generate({
+      "type" => "ack", "commandId" => second["commandId"], "ok" => true,
+      "result" => { "call_id" => "c-#{'c' * 32}", "status" => "dialing" }
+    }))
+    again.join(2)
+    assert_equal "dialing", result["status"]
   end
 
   private

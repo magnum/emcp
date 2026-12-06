@@ -74,6 +74,11 @@ module Emcp
             BridgeRegistry.acknowledge(message)
           when "event"
             result = BridgeRegistry.accept_event(@server.id, message)
+            begin
+              EventRelay.deliver(@server, message) if result["ok"]
+            rescue StandardError
+              nil
+            end
             write({ "type" => "ack", "eventId" => message["eventId"], "ok" => result["ok"], "error" => result["error"] }.compact)
           when "inbound_query"
             write(inbound_policy(message))

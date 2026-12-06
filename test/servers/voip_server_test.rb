@@ -19,7 +19,7 @@ class VoipServerTest < ActiveSupport::TestCase
   teardown do
     Rails.cache = @original_cache
     Emcp::Servers::Voip::BridgeRegistry.reset!
-    %w[VOIP_BRIDGE_TOKEN VOIP_CALLBACK_TOKEN VOIP_GROKBOT_WEBHOOK_URL VOIP_GROKBOT_WEBHOOK_AUTH].each { |key| ENV.delete(key) }
+    %w[VOIP_BRIDGE_TOKEN VOIP_CALLBACK_TOKEN VOIP_GROKBOT_WEBHOOK_URL VOIP_GROKBOT_WEBHOOK_AUTH VOIP_DEST_ALLOWLIST].each { |key| ENV.delete(key) }
   end
 
   test "the routine prompt names the callback and does not contain secrets" do
@@ -77,6 +77,18 @@ class VoipServerTest < ActiveSupport::TestCase
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     error = assert_raises(Emcp::Servers::Voip::Client::Error) do
       Emcp::Servers::Voip::BridgeRegistry.command!(@server.id, "hangup", { "call_id" => "c-#{'a' * 32}" })
+    end
+    elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
+
+    assert_equal "bridge_disconnected", error.message
+    assert_operator elapsed, :<, 0.5
+  end
+
+  test "starting an allowed call fails immediately when the bridge is disconnected" do
+    @server.persist_credentials!("VOIP_DEST_ALLOWLIST" => "+390000000000")
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    error = assert_raises(Emcp::Servers::Voip::Client::Error) do
+      @server.start_outbound(to: "+390000000000", purpose: "avviso", mode: "announce", announce_text: "ciao")
     end
     elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started
 
