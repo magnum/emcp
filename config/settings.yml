@@ -94,6 +94,10 @@ servers:
     allow_write: false
     timeout: 30
     max_chars: 12000
+  voip:
+    allow_write: false
+    timeout: 10
+    max_chars: 30000
   jethr:
     allow_write: false
     timeout: 30
