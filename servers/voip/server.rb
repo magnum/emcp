@@ -257,11 +257,13 @@ module Emcp
 
         def start_outbound(to:, purpose:, context: nil, persona: nil, mode: nil, announce_text: nil, max_seconds: nil)
           chosen = mode.presence || "conversation"
-          raise Client::Error, "In questa fase mode deve essere announce" unless chosen == "announce"
+          raise Client::Error, "mode deve essere conversation o announce" unless %w[conversation announce].include?(chosen)
 
           text = announce_text.to_s
-          raise Client::Error, "announce_text è obbligatorio" if text.strip.empty?
-          raise Client::Error, "announce_text supera 1000 caratteri" if text.length > 1000
+          if chosen == "announce"
+            raise Client::Error, "announce_text è obbligatorio" if text.strip.empty?
+            raise Client::Error, "announce_text supera 1000 caratteri" if text.length > 1000
+          end
           raise Client::Error, "purpose è obbligatorio" if purpose.to_s.strip.empty?
           raise Client::Error, "purpose supera 500 caratteri" if purpose.to_s.length > 500
           raise Client::Error, "context supera 4000 caratteri" if context.to_s.length > 4000
@@ -278,8 +280,8 @@ module Emcp
             "purpose" => purpose.to_s,
             "context" => context.to_s,
             "persona" => persona.presence || "mario",
-            "mode" => "announce",
-            "announce_text" => text,
+            "mode" => chosen,
+            "announce_text" => chosen == "announce" ? text : "",
             "max_seconds" => limit
           })
           reserved = false
@@ -298,16 +300,32 @@ module Emcp
           raise
         end
 
+        def inject_context(call_id:, text:)
+          raise Client::Error, "call_id non valido" unless call_id.to_s.match?(Client::CALL_ID)
+
+          body = text.to_s
+          raise Client::Error, "text è obbligatorio" if body.strip.empty?
+          raise Client::Error, "text supera 4000 caratteri" if body.length > 4000
+
+          bridge.command("inject", { "call_id" => call_id, "text" => body })
+        end
+
+        def hangup_call(call_id:)
+          raise Client::Error, "call_id non valido" unless call_id.to_s.match?(Client::CALL_ID)
+
+          bridge.command("hangup", { "call_id" => call_id })
+        end
+
         def configure_tools
           define_tool(
             name: "voip_call_start",
-            description: "Avvia una chiamata in uscita che legge announce_text e riaggancia. Ritorna dopo l'ack del bridge. Se il bridge non è connesso, errore bridge_disconnected.",
+            description: "Avvia una chiamata in uscita. mode conversation parla con l'agente vocale; mode announce legge announce_text e riaggancia. Ritorna dopo l'ack del bridge. Se il bridge non è connesso, errore bridge_disconnected.",
             properties: {
               to: string_prop("Numero E.164, deve essere in VOIP_DEST_ALLOWLIST"),
               purpose: string_prop("Scopo della chiamata, max 500 caratteri"),
               context: string_prop("Contesto per l'agente vocale, max 4000"),
               persona: { type: "string", enum: %w[mario segreteria], description: "Persona vocale" },
-              mode: { type: "string", enum: %w[conversation announce], description: "In questa fase solo announce" },
+              mode: { type: "string", enum: %w[conversation announce], description: "conversation parla con l'agente; announce legge announce_text. Default conversation" },
               announce_text: string_prop("Testo da leggere in modalità announce"),
               max_seconds: integer_prop("30-900, default VOIP_MAX_CALL_SECONDS")
             },
@@ -336,6 +354,25 @@ module Emcp
             properties: { call_id: string_prop("call_id restituito dal bridge") },
             required: [ "call_id" ],
           ) { |call_id:| api_response { bridge.call_status(call_id) } }
+
+          define_tool(
+            name: "voip_call_inject_context",
+            description: "Inserisce un risultato nella chiamata in corso. Il bridge lo dice al primo silenzio. Se il bridge non è connesso, errore bridge_disconnected.",
+            properties: {
+              call_id: string_prop("call_id restituito dal bridge"),
+              text: string_prop("Testo da dire, max 4000 caratteri")
+            },
+            required: %w[call_id text],
+            write: true,
+          ) { |call_id:, text:| api_response { inject_context(call_id:, text:) } }
+
+          define_tool(
+            name: "voip_call_hangup",
+            description: "Chiude una chiamata in corso. Se il bridge non è connesso, errore bridge_disconnected.",
+            properties: { call_id: string_prop("call_id restituito dal bridge") },
+            required: [ "call_id" ],
+            write: true,
+          ) { |call_id:| api_response { hangup_call(call_id:) } }
         end
 
         private

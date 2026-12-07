@@ -19,6 +19,9 @@ type Call struct {
 	EndReason string
 	ChannelID string
 	MediaID   string
+	Outcome   string
+	Details   string
+	Turns     []map[string]string
 }
 
 type Registry struct {
@@ -108,6 +111,18 @@ func (r *Registry) CallIDForChannel(channelID string) (string, bool) {
 	defer r.mu.Unlock()
 	id, ok := r.channels[channelID]
 	return id, ok
+}
+
+func (r *Registry) SetResult(id, outcome, details string, turns []map[string]string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	call := r.calls[id]
+	if call == nil {
+		return
+	}
+	call.Outcome = outcome
+	call.Details = details
+	call.Turns = append([]map[string]string(nil), turns...)
 }
 
 func (r *Registry) Finish(id, reason string) (Call, bool) {

@@ -62,6 +62,7 @@ func isAudio(kind byte) bool {
 type AudioSocket struct {
 	Registry *Registry
 	Metrics  *Metrics
+	Hub      *MediaHub
 }
 
 func (s *AudioSocket) Serve(ln net.Listener) {
@@ -75,7 +76,12 @@ func (s *AudioSocket) Serve(ln net.Listener) {
 }
 
 func (s *AudioSocket) serve(conn net.Conn) {
-	defer conn.Close()
+	owned := true
+	defer func() {
+		if owned {
+			conn.Close()
+		}
+	}()
 	var id string
 	for {
 		frame, err := ReadFrame(conn)
@@ -85,6 +91,10 @@ func (s *AudioSocket) serve(conn net.Conn) {
 		}
 		switch frame.Type {
 		case typeUUID:
+			if s.Hub != nil && s.Hub.Claim(frame.Payload, conn) {
+				owned = false
+				return
+			}
 			parsed, ok := callIDFromUUID(frame.Payload)
 			if !ok {
 				return

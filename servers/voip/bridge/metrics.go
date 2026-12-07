@@ -13,13 +13,14 @@ const sampleCap = 512
 // Metrics exposes turn_latency_ms and tool_latency_ms so phase 2 can read
 // p50 and p95 from /metrics. Phase 0 records echo frames and ARI state.
 type Metrics struct {
-	Echoed atomic.Uint64
-	ARIUp  atomic.Uint32
-	EmcpUp atomic.Uint32
-	turns  *latency
-	tools  *latency
-	rtt    *latency
-	rttOK  atomic.Bool
+	Echoed        atomic.Uint64
+	ARIUp         atomic.Uint32
+	EmcpUp        atomic.Uint32
+	ModelSessions atomic.Int32
+	turns         *latency
+	tools         *latency
+	rtt           *latency
+	rttOK         atomic.Bool
 }
 
 func NewMetrics() *Metrics {

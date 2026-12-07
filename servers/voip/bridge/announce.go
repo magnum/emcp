@@ -17,18 +17,21 @@ import (
 	"time"
 )
 
-// Outbound places an announce call: originate, play the sentence with a local
-// TTS file, hang up. The realtime model is a later phase. The ack is sent by
-// the caller before Begin, so the dial itself is not on the tool's wait.
+// Outbound places an announce call or a realtime conversation. The ack is sent
+// by the caller before Begin, so the dial itself is not on the tool's wait.
 type Outbound struct {
-	Config   Config
-	ARI      *ARI
-	Registry *Registry
-	Events   *Control
-	Speak    func(text string) (media string, cleanup func(), err error)
+	Config    Config
+	ARI       *ARI
+	Registry  *Registry
+	Events    *Control
+	Speak     func(text string) (media string, cleanup func(), err error)
+	DialVoice VoiceDial
+	Hub       *MediaHub
+	Fast      *Fast
 
 	mu      sync.Mutex
 	pending map[string]*announceCall
+	talks   map[string]*talk
 	daily   map[string]int
 }
 
@@ -44,9 +47,21 @@ type announceCall struct {
 }
 
 func (o *Outbound) Prepare(args map[string]any) (map[string]any, error) {
-	if stringArg(args, "mode") != "announce" {
+	mode := stringArg(args, "mode")
+	if mode == "" {
+		mode = "conversation"
+	}
+	switch mode {
+	case "announce":
+		return o.prepareAnnounce(args)
+	case "conversation":
+		return o.prepareConversation(args)
+	default:
 		return nil, errors.New("mode_unsupported")
 	}
+}
+
+func (o *Outbound) prepareAnnounce(args map[string]any) (map[string]any, error) {
 	text := strings.TrimSpace(stringArg(args, "announce_text"))
 	if text == "" || len([]rune(text)) > 1000 {
 		return nil, errors.New("announce_required")
@@ -101,6 +116,10 @@ func (o *Outbound) Prepare(args map[string]any) (map[string]any, error) {
 }
 
 func (o *Outbound) Begin(callID string) {
+	if o.hasTalk(callID) {
+		go o.runTalk(callID)
+		return
+	}
 	go o.run(callID)
 }
 
@@ -131,7 +150,7 @@ func (o *Outbound) run(callID string) {
 	}
 	o.mu.Unlock()
 	o.Registry.BindChannel(callID, channelID, false)
-	o.emit("call.started", callID, call.to, 0, "", call.purpose, nil)
+	o.emit("call.started", callID, call.to, 0, "", call.purpose, nil, nil)
 	time.AfterFunc(time.Duration(call.seconds)*time.Second, func() {
 		o.hangup(callID, "max_seconds")
 	})
@@ -147,6 +166,10 @@ func (o *Outbound) HandleStasis(ctx context.Context, event stasisEvent) bool {
 		return true
 	}
 	callID := event.Args[1]
+	if o.hasTalk(callID) {
+		o.answerTalk(ctx, callID, event)
+		return true
+	}
 	o.mu.Lock()
 	call := o.pending[callID]
 	media := ""
@@ -198,6 +221,14 @@ func (o *Outbound) HandlePlayback(ctx context.Context, playbackID string) bool {
 }
 
 func (o *Outbound) HandleGone(channelID string) bool {
+	if id := o.talkForChannel(channelID); id != "" {
+		o.finishTalk(id, "caller_hangup")
+		return true
+	}
+	if id, ok := o.Registry.CallIDForChannel(channelID); ok && o.hasTalk(id) {
+		o.finishTalk(id, "caller_hangup")
+		return true
+	}
 	callID, known := o.Registry.CallIDForChannel(channelID)
 	if !known {
 		callID = o.callByChannel(channelID)
@@ -230,7 +261,7 @@ func (o *Outbound) HandleGone(channelID string) bool {
 			turns = []map[string]string{{"role": "agent", "at": time.Now().UTC().Format(time.RFC3339), "text": pending.text}}
 		}
 	}
-	o.emit("call.ended", callID, to, int(time.Since(finished.Started).Seconds()), "caller_hangup", purpose, turns)
+	o.emit("call.ended", callID, to, int(time.Since(finished.Started).Seconds()), "caller_hangup", purpose, turns, nil)
 	return true
 }
 
@@ -289,14 +320,20 @@ func (o *Outbound) hangup(callID, reason string) {
 			to = pending.to
 		}
 	}
-	o.emit(name, callID, to, int(time.Since(call.Started).Seconds()), reason, purpose, turns)
+	o.emit(name, callID, to, int(time.Since(call.Started).Seconds()), reason, purpose, turns, nil)
 }
 
 func (o *Outbound) fail(callID, reason string) {
 	o.hangup(callID, reason)
 }
 
-func (o *Outbound) emit(name, callID, to string, duration int, reason, purpose string, turns []map[string]string) {
+type eventExtra struct {
+	outcome string
+	details string
+	open    []string
+}
+
+func (o *Outbound) emit(name, callID, to string, duration int, reason, purpose string, turns []map[string]string, extra *eventExtra) {
 	if o.Events == nil {
 		return
 	}
@@ -318,6 +355,13 @@ func (o *Outbound) emit(name, callID, to string, duration int, reason, purpose s
 	}
 	if len(turns) > 0 {
 		payload["turns"] = turns
+	}
+	if extra != nil {
+		payload["outcome"] = extra.outcome
+		payload["details"] = extra.details
+		if len(extra.open) > 0 {
+			payload["openRequests"] = extra.open
+		}
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 )
 
 func main() {
@@ -28,12 +29,17 @@ func run(ctx context.Context, cfg Config) error {
 
 	registry := NewRegistry()
 	metrics := NewMetrics()
+	hub := &MediaHub{}
+	fast := NewFast(cfg)
+	if fast.MCP != nil && fast.MCP.URL != "" {
+		go warmFast(ctx, fast, registry)
+	}
 	audio, err := net.Listen("tcp", cfg.AudioSocketListen)
 	if err != nil {
 		return err
 	}
 	defer audio.Close()
-	go (&AudioSocket{Registry: registry, Metrics: metrics}).Serve(audio)
+	go (&AudioSocket{Registry: registry, Metrics: metrics, Hub: hub}).Serve(audio)
 
 	server := &http.Server{
 		Addr:    cfg.APIListen,
@@ -43,7 +49,8 @@ func run(ctx context.Context, cfg Config) error {
 	defer server.Close()
 
 	control := NewControl(cfg, registry, metrics)
-	outbound := &Outbound{Config: cfg, Registry: registry, Events: control}
+	control.Fast = fast
+	outbound := &Outbound{Config: cfg, Registry: registry, Events: control, Hub: hub, Fast: fast}
 	ari := &ARI{Config: cfg, Registry: registry, Metrics: metrics, Outbound: outbound}
 	outbound.ARI = ari
 	control.Outbound = outbound
@@ -58,6 +65,26 @@ func run(ctx context.Context, cfg Config) error {
 	}
 	<-ctx.Done()
 	return nil
+}
+
+func warmFast(ctx context.Context, fast *Fast, registry *Registry) {
+	warm, cancel := context.WithTimeout(ctx, 5*time.Second)
+	if err := fast.MCP.Warm(warm); err != nil {
+		log.Print("fasttools unavailable")
+	}
+	cancel()
+	ticker := time.NewTicker(10 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			refresh, stop := context.WithTimeout(ctx, 5*time.Second)
+			_ = fast.MCP.Refresh(refresh, registry.CountActive())
+			stop()
+		}
+	}
 }
 
 func measurePublicRTT(ctx context.Context, base string, metrics *Metrics) {

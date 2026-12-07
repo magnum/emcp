@@ -10,7 +10,7 @@ module Emcp
       class BridgeRegistry
         STALE_AFTER = 45
         EVENT_ID = /\A[A-Za-z0-9_-]{1,80}\z/
-        CALL_FIELDS = %w[call_id direction from to state started_at ended_at end_reason channel_id duration_s summary pending_requests].freeze
+        CALL_FIELDS = %w[call_id direction from to state started_at ended_at end_reason channel_id duration_s summary pending_requests outcome details turns].freeze
         ACTIVE_STATES = %w[dialing ringing up].freeze
 
         Snapshot = Data.define(:connected, :calls, :last_heartbeat_at)
@@ -197,6 +197,9 @@ module Emcp
           current["end_reason"] = message["endReason"] || message["reason"] if message["endReason"] || message["reason"]
           current["summary"] = message["summary"] if message["summary"]
           current["duration_s"] = message["durationS"] if message["durationS"]
+          current["outcome"] = message["outcome"] if message["outcome"]
+          current["details"] = message["details"] if message.key?("details")
+          current["turns"] = message["turns"] if message["turns"]
           calls[call_id] = current
         end
       end

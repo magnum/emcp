@@ -29,6 +29,22 @@ type Config struct {
 	OutboundEndpoint     string
 	SoundsDir            string
 	AnnounceVoice        string
+	ModelProvider        string
+	XAIKey               string
+	XAIModel             string
+	XAIVoice             string
+	OpenAIKey            string
+	OpenAIModel          string
+	OpenAIVoice          string
+	VadSilence           time.Duration
+	Prewarm              bool
+	FastURL              string
+	FastKey              string
+	FastTimeout          time.Duration
+	FastSlow             time.Duration
+	FastSlowList         string
+	FastTTL              time.Duration
+	HomeEntity           string
 }
 
 func Load() (Config, error) {
@@ -49,6 +65,22 @@ func Load() (Config, error) {
 		OutboundEndpoint:     getenv("OUTBOUND_ENDPOINT_TEMPLATE", "PJSIP/{number}@trunk-uscita"),
 		SoundsDir:            getenv("ASTERISK_SOUNDS_DIR", "/asterisk-sounds"),
 		AnnounceVoice:        getenv("ANNOUNCE_VOICE", "it"),
+		ModelProvider:        getenv("MODEL_PROVIDER", "xai"),
+		XAIKey:               os.Getenv("XAI_API_KEY"),
+		XAIModel:             getenv("XAI_MODEL", "grok-voice-latest"),
+		XAIVoice:             getenv("XAI_VOICE", "eve"),
+		OpenAIKey:            os.Getenv("OPENAI_API_KEY"),
+		OpenAIModel:          getenv("OPENAI_MODEL", "gpt-realtime"),
+		OpenAIVoice:          getenv("OPENAI_VOICE", "alloy"),
+		VadSilence:           msEnv("VAD_SILENCE_MS", 400*time.Millisecond),
+		Prewarm:              envDefaultOn("PREWARM"),
+		FastURL:              strings.TrimSpace(os.Getenv("FASTTOOLS_MCP_URL")),
+		FastKey:              os.Getenv("FASTTOOLS_API_KEY"),
+		FastTimeout:          msEnv("FASTTOOLS_TIMEOUT_MS", 1500*time.Millisecond),
+		FastSlow:             msEnv("FASTTOOLS_SLOW_TIMEOUT_MS", 4*time.Second),
+		FastSlowList:         os.Getenv("FASTTOOLS_SLOW_ALLOWLIST"),
+		FastTTL:              secondsEnv("FASTTOOLS_CACHE_TTL_S", 10*time.Second),
+		HomeEntity:           strings.TrimSpace(os.Getenv("FASTTOOLS_HA_ENTITY")),
 	}
 	if len(cfg.BridgeToken) < 32 {
 		return Config{}, errors.New("BRIDGE_TOKEN must be at least 32 characters")
@@ -106,4 +138,24 @@ func envOn(key string) bool {
 	default:
 		return false
 	}
+}
+
+func envDefaultOn(key string) bool {
+	raw, ok := os.LookupEnv(key)
+	if !ok || strings.TrimSpace(raw) == "" {
+		return true
+	}
+	return envOn(key)
+}
+
+func msEnv(key string, fallback time.Duration) time.Duration {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	ms, err := strconv.Atoi(raw)
+	if err != nil || ms < 1 {
+		return fallback
+	}
+	return time.Duration(ms) * time.Millisecond
 }

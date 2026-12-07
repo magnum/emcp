@@ -1,0 +1,542 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+)
+
+func TestPacerPrimesFlushesAndStaysUnderThirtyMilliseconds(t *testing.T) {
+	pacer := &Pacer{}
+	if _, ok := pacer.Take(); ok {
+		t.Fatal("a single frame must wait for the jitter buffer")
+	}
+	pacer.Push(bytes.Repeat([]byte{1}, slin16Bytes))
+	if _, ok := pacer.Take(); ok {
+		t.Fatal("one frame is not enough to prime")
+	}
+	pacer.Push(bytes.Repeat([]byte{1}, slin16Bytes*2))
+	if _, ok := pacer.Take(); !ok {
+		t.Fatal("expected a frame after two are buffered")
+	}
+	started := time.Now()
+	played := pacer.Flush()
+	if time.Since(started) > 200*time.Millisecond {
+		t.Fatal("flush took too long")
+	}
+	if played != 20 {
+		t.Fatalf("played %d", played)
+	}
+	if _, ok := pacer.Take(); ok {
+		t.Fatal("flush must drop audio that was not written")
+	}
+
+	pacer.Push(bytes.Repeat([]byte{1}, slin16Bytes*2))
+	samples := make([]float64, 0, 100)
+	for i := 0; i < 100; i++ {
+		start := time.Now()
+		pacer.Push(bytes.Repeat([]byte{2}, slin16Bytes))
+		if _, ok := pacer.Take(); !ok {
+			t.Fatal("missing frame")
+		}
+		samples = append(samples, float64(time.Since(start).Microseconds())/1000)
+	}
+	sort.Float64s(samples)
+	p95 := samples[94]
+	if p95 > 30 {
+		t.Fatalf("bridge overhead p95 %.2fms", p95)
+	}
+}
+
+func TestConversationAttachesMixingBridgeAndGreets(t *testing.T) {
+	var mu sync.Mutex
+	var hits []string
+	var bodies []string
+	ari := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		hits = append(hits, r.URL.RequestURI())
+		bodies = append(bodies, string(raw))
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "externalMedia"):
+			_, _ = io.WriteString(w, `{"id":"media-1"}`)
+		case r.URL.Path == "/bridges":
+			_, _ = io.WriteString(w, `{"id":"br-1"}`)
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer ari.Close()
+	outbound := newTestOutbound(ari, `{"destAllowlist":["+390000000000"],"maxCallsPerDay":5,"maxConcurrent":1,"maxCallSeconds":60}`)
+	outbound.ARI.Config.ARIApp = "emcp-voip"
+	outbound.ARI.Config.AudioSocketAdvertise = "127.0.0.1:9092"
+	voice := &scriptVoice{provider: "xai"}
+	outbound.DialVoice = func(context.Context, Config, string) (Voice, error) { return voice, nil }
+	result, err := outbound.Prepare(map[string]any{
+		"to": "+390000000000", "mode": "conversation", "purpose": "fissare un appuntamento",
+		"context": "domani pomeriggio", "persona": "segreteria",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := result["call_id"].(string)
+	if !outbound.HandleStasis(context.Background(), stasisEvent{
+		Args:    []string{"outbound", id},
+		Channel: ariChan{ID: "ch-1"},
+	}) {
+		t.Fatal("stasis was not claimed")
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	joined := strings.Join(hits, "\n") + "\n" + strings.Join(bodies, "\n")
+	if !strings.Contains(joined, "externalMedia") || !strings.Contains(joined, "slin16") || !strings.Contains(joined, "127.0.0.1:9092") {
+		t.Fatal(joined)
+	}
+	if !strings.Contains(joined, "/bridges?type=mixing") || !strings.Contains(joined, "addChannel") {
+		t.Fatal(joined)
+	}
+	if !strings.Contains(joined, "audiosocket") {
+		t.Fatal(joined)
+	}
+	talk := outbound.getTalk(id)
+	if talk == nil || !strings.Contains(talk.instructions, openingLine) || !strings.Contains(talk.instructions, outsideRailsLine) || !strings.Contains(talk.instructions, "domani pomeriggio") {
+		t.Fatal("prompt")
+	}
+	if !voice.saw(`"type":"response.create"`) {
+		t.Fatal(voice.dump())
+	}
+}
+
+func TestConversationPrewarmsWhileOriginating(t *testing.T) {
+	release := make(chan struct{})
+	var once sync.Once
+	unblock := func() { once.Do(func() { close(release) }) }
+	defer unblock()
+	ari := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("endpoint") == "" {
+			http.NotFound(w, r)
+			return
+		}
+		<-release
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"ch-1"}`)
+	}))
+	defer ari.Close()
+	outbound := newTestOutbound(ari, `{"destAllowlist":["+390000000000"],"maxCallsPerDay":5,"maxConcurrent":1,"maxCallSeconds":60}`)
+	outbound.Config.Prewarm = true
+	outbound.Config.ARIApp = "emcp-voip"
+	dialed := make(chan struct{})
+	outbound.DialVoice = func(context.Context, Config, string) (Voice, error) {
+		close(dialed)
+		return &scriptVoice{provider: "xai"}, nil
+	}
+	result, err := outbound.Prepare(map[string]any{"to": "+390000000000", "mode": "conversation", "purpose": "avviso"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	outbound.Begin(result["call_id"].(string))
+	select {
+	case <-dialed:
+	case <-time.After(300 * time.Millisecond):
+		t.Fatal("session was not opened while the call was ringing")
+	}
+	unblock()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, ok := outbound.Registry.Get(result["call_id"].(string)); ok {
+			if call, found := outbound.Registry.Get(result["call_id"].(string)); found && call.ChannelID == "ch-1" {
+				break
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	call, found := outbound.Registry.Get(result["call_id"].(string))
+	if !found || call.ChannelID != "ch-1" {
+		t.Fatal("originate did not bind the channel")
+	}
+	if outbound.metrics().ModelSessions.Load() < 1 {
+		t.Fatal("prewarm did not mark the model session")
+	}
+	outbound.finishTalk(result["call_id"].(string), "remote_hangup")
+	if outbound.metrics().ModelSessions.Load() != 0 {
+		t.Fatal("model session leaked")
+	}
+}
+
+func TestFastToolFillerTimeoutCacheAndDelegate(t *testing.T) {
+	voice := &scriptVoice{provider: "xai"}
+	var delegated atomicCount
+	var runs atomicCount
+	fast := &Fast{
+		Timeout: 40 * time.Millisecond,
+		TTL:     time.Second,
+		Entity:  "light.studio",
+		Run: func(ctx context.Context, server, tool string, _ map[string]any) (map[string]any, error) {
+			runs.add()
+			if tool == "list_events" {
+				<-ctx.Done()
+				return nil, ctx.Err()
+			}
+			return map[string]any{"state": "on"}, nil
+		},
+	}
+	call := &talk{
+		ctx:   context.Background(),
+		voice: voice,
+		fast:  fast,
+		pacer: &Pacer{},
+		delegateFn: func(string, string) bool {
+			delegated.add()
+			return false
+		},
+	}
+	started := time.Now()
+	call.onFunction("fast_tool", "fn-1", `{"server":"googleworkspace","tool":"list_events","args":{"day":"tomorrow"}}`)
+	if !voice.sawWithin(fillerLine, 400*time.Millisecond) {
+		t.Fatal(voice.dump())
+	}
+	if time.Since(started) > 400*time.Millisecond {
+		t.Fatal("filler waited on the tool")
+	}
+	if !voice.sawWithin("timeout", 2*time.Second) || delegated.n() != 1 {
+		t.Fatalf("delegate %d %s", delegated.n(), voice.dump())
+	}
+
+	call.onFunction("fast_tool", "fn-2", `{"server":"homeassistant","tool":"get_state","args":{"entity_id":"light.studio"}}`)
+	if !voice.sawWithin("state", time.Second) {
+		t.Fatal(voice.dump())
+	}
+	cached := runs.n()
+	call.onFunction("fast_tool", "fn-3", `{"server":"homeassistant","tool":"get_state","args":{"entity_id":"light.studio"}}`)
+	if !voice.sawWithin("state", time.Second) {
+		t.Fatal(voice.dump())
+	}
+	if runs.n() != cached {
+		t.Fatal("cache hit called the NAS")
+	}
+	call.onFunction("fast_tool", "fn-4", `{"server":"googleworkspace","tool":"create_event","args":{}}`)
+	if !voice.sawWithin("refused", time.Second) {
+		t.Fatal(voice.dump())
+	}
+	call.onFunction("fast_tool", "fn-5", `{"server":"homeassistant","tool":"get_state","args":{"entity_id":"lock.front"}}`)
+	if !voice.sawWithin("refused", time.Second) {
+		t.Fatal(voice.dump())
+	}
+
+	delegatedAt := time.Now()
+	call.onFunction("delegate_to_mario", "fn-6", `{"request":"prenota il tagliando","deliver_via":"whatsapp"}`)
+	if time.Since(delegatedAt) > time.Second || delegated.n() != 2 {
+		t.Fatal("delegate blocked")
+	}
+	if !voice.saw("queued") {
+		t.Fatal(voice.dump())
+	}
+}
+
+func TestUnavailableKeepsTheCallUp(t *testing.T) {
+	voice := &scriptVoice{provider: "xai"}
+	fast := &Fast{Timeout: time.Second, Run: func(context.Context, string, string, map[string]any) (map[string]any, error) {
+		return nil, errUnavailable
+	}}
+	call := &talk{ctx: context.Background(), voice: voice, fast: fast, pacer: &Pacer{}}
+	call.onFunction("fast_tool", "fn-1", `{"server":"googleworkspace","tool":"list_events","args":{}}`)
+	if !voice.sawWithin(unavailableLine, time.Second) || !voice.saw("unavailable") {
+		t.Fatal(voice.dump())
+	}
+	if call.stop != nil {
+		t.Fatal("the call was dropped")
+	}
+}
+
+func TestInjectWaitsForSilenceAndBargeInTruncates(t *testing.T) {
+	voice := &scriptVoice{provider: "xai"}
+	call := &talk{ctx: context.Background(), voice: voice, pacer: &Pacer{}, callerSpeaking: true}
+	call.Inject("martedì alle 10", false)
+	if voice.dump() != "" {
+		t.Fatal(voice.dump())
+	}
+	call.handleEvent(map[string]any{"type": "input_audio_buffer.speech_stopped"})
+	if !voice.saw("[risultato da mario] martedì alle 10") || !voice.saw(`"type":"response.create"`) {
+		t.Fatal(voice.dump())
+	}
+	call.pacer.Push(bytes.Repeat([]byte{1}, slin16Bytes*3))
+	if _, ok := call.pacer.Take(); !ok {
+		t.Fatal("expected played audio")
+	}
+	call.mu.Lock()
+	call.itemID = "item_1"
+	call.mu.Unlock()
+	started := time.Now()
+	call.handleEvent(map[string]any{"type": "input_audio_buffer.speech_started"})
+	if time.Since(started) > 200*time.Millisecond {
+		t.Fatal("barge-in was slow")
+	}
+	if !voice.saw(`"audio_end_ms":20`) || !voice.saw(`"item_id":"item_1"`) {
+		t.Fatal(voice.dump())
+	}
+	if _, ok := call.pacer.Take(); ok {
+		t.Fatal("audio kept playing after barge-in")
+	}
+}
+
+func TestCallEndedCarriesTranscriptAndOutcome(t *testing.T) {
+	ari := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer ari.Close()
+	outbound := newTestOutbound(ari, `{"destAllowlist":["+390000000000"],"maxCallsPerDay":5,"maxConcurrent":1,"maxCallSeconds":60}`)
+	outbound.DialVoice = func(context.Context, Config, string) (Voice, error) {
+		return &scriptVoice{provider: "xai"}, nil
+	}
+	outbound.Events.mu.Lock()
+	outbound.Events.up = true
+	outbound.Events.mu.Unlock()
+	result, err := outbound.Prepare(map[string]any{"to": "+390000000000", "mode": "conversation", "purpose": "appuntamento"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := result["call_id"].(string)
+	call := outbound.getTalk(id)
+	call.voice = &scriptVoice{provider: "xai"}
+	close(call.ready)
+	call.addTurn("caller", "domani pomeriggio")
+	call.addTurn("agent", openingLine)
+	call.onFunction("delegate_to_mario", "fn-1", `{"request":"prenota","deliver_via":"whatsapp"}`)
+	call.onFunction("end_call", "fn-2", `{"outcome":"agreed","details":"martedì alle 10"}`)
+	finished, ok := outbound.Registry.Get(id)
+	if !ok || finished.State != "ended" || finished.Outcome != "agreed" || finished.Details != "martedì alle 10" {
+		t.Fatalf("%+v %v", finished, ok)
+	}
+	outbound.Events.mu.Lock()
+	defer outbound.Events.mu.Unlock()
+	blob := ""
+	for _, item := range outbound.Events.unacked {
+		blob += string(item.body)
+	}
+	if !strings.Contains(blob, `"name":"call.request"`) || !strings.Contains(blob, "prenota") {
+		t.Fatal(blob)
+	}
+	if !strings.Contains(blob, `"name":"call.ended"`) || !strings.Contains(blob, `"outcome":"agreed"`) || !strings.Contains(blob, "martedì alle 10") || !strings.Contains(blob, openingLine) {
+		t.Fatal(blob)
+	}
+}
+
+func TestSayInjectAndHangupAck(t *testing.T) {
+	ari := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer ari.Close()
+	outbound := newTestOutbound(ari, `{"destAllowlist":["+390000000000"],"maxCallsPerDay":5,"maxConcurrent":1,"maxCallSeconds":60}`)
+	outbound.DialVoice = func(context.Context, Config, string) (Voice, error) {
+		return &scriptVoice{provider: "xai"}, nil
+	}
+	result, err := outbound.Prepare(map[string]any{"to": "+390000000000", "mode": "conversation", "purpose": "avviso"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := result["call_id"].(string)
+	call := outbound.getTalk(id)
+	voice := &scriptVoice{provider: "xai"}
+	call.voice = voice
+	close(call.ready)
+	if err := outbound.commandTalk("say", map[string]any{"call_id": id, "text": "ciao"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := outbound.commandTalk("inject", map[string]any{"call_id": id, "text": "Mario conferma"}); err != nil {
+		t.Fatal(err)
+	}
+	if !voice.saw("ciao") || !voice.saw("[risultato da mario] Mario conferma") {
+		t.Fatal(voice.dump())
+	}
+	if err := outbound.commandTalk("hangup", map[string]any{"call_id": id}); err != nil {
+		t.Fatal(err)
+	}
+	finished, ok := outbound.Registry.Get(id)
+	if !ok || finished.State != "ended" {
+		t.Fatalf("%+v", finished)
+	}
+}
+
+func TestVoiceSessionMatchesOfficialShape(t *testing.T) {
+	cfg := Config{XAIVoice: "eve", OpenAIVoice: "alloy", VadSilence: 400 * time.Millisecond, HomeEntity: "light.studio"}
+	raw, _ := json.Marshal(xaiSession(cfg, "istruzioni"))
+	body := string(raw)
+	for _, needle := range []string{`"voice":"eve"`, `"type":"server_vad"`, `"type":"audio/pcm"`, `"rate":16000`, `"transport":"binary"`, `"model":"grok-transcribe"`, `"language_hint":"it"`, `"effort":"none"`, `"name":"fast_tool"`, `"name":"delegate_to_mario"`, `"name":"end_call"`} {
+		if !strings.Contains(body, needle) {
+			t.Fatal(needle, body)
+		}
+	}
+	if strings.Contains(body, "silence_duration_ms") {
+		t.Fatal(body)
+	}
+	openAI, _ := json.Marshal(openaiSession(cfg, "istruzioni"))
+	text := string(openAI)
+	for _, needle := range []string{`"type":"realtime"`, `"rate":24000`, `"silence_duration_ms":400`, `"type":"server_vad"`, `"voice":"alloy"`} {
+		if !strings.Contains(text, needle) {
+			t.Fatal(needle, text)
+		}
+	}
+	if strings.Contains(text, `"transport"`) {
+		t.Fatal(text)
+	}
+	if xaiRealtimeURL != "wss://api.x.ai/v1/realtime" || openaiRealtimeURL != "wss://api.openai.com/v1/realtime" {
+		t.Fatal("endpoint")
+	}
+}
+
+func TestDialSessionDoesNotPutTheKeyInThePayload(t *testing.T) {
+	key := "xai-test-key"
+	var auth string
+	var payload string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header.Get("Authorization")
+		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
+		if err != nil {
+			return
+		}
+		defer conn.Close(websocket.StatusNormalClosure, "")
+		_, data, err := conn.Read(r.Context())
+		if err != nil {
+			return
+		}
+		payload = string(data)
+		_ = conn.Write(r.Context(), websocket.MessageText, []byte(`{"type":"session.updated"}`))
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	voice, err := dialSession(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), key, "xai", 16000, xaiSession(Config{XAIVoice: "eve"}, "ciao"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer voice.Close()
+	if auth != "Bearer "+key {
+		t.Fatal("authorization header")
+	}
+	if strings.Contains(payload, key) {
+		t.Fatal("key leaked into session.update")
+	}
+	if redactErr(context.DeadlineExceeded, key).Error() == "" {
+		t.Fatal("redact")
+	}
+	if strings.Contains(redactErr(errContains(key), key).Error(), key) {
+		t.Fatal("redact kept the key")
+	}
+}
+
+func TestMediaHubClaimsTheUUID(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	hub := &MediaHub{}
+	got := make(chan net.Conn, 1)
+	id := bytes.Repeat([]byte{0xab}, 16)
+	hub.Expect("abababababababababababababababab", func(conn net.Conn) { got <- conn })
+	go (&AudioSocket{Registry: NewRegistry(), Metrics: NewMetrics(), Hub: hub}).Serve(ln)
+	conn, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if err := WriteFrame(conn, typeUUID, id); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case media := <-got:
+		media.Close()
+	case <-time.After(time.Second):
+		t.Fatal("uuid was not claimed")
+	}
+}
+
+func TestResample16kTo24k(t *testing.T) {
+	in := make([]byte, 320*2)
+	out := resamplePCM(in, 16000, 24000)
+	if len(out) != 480*2 {
+		t.Fatalf("%d", len(out))
+	}
+	if len(resamplePCM(in, 16000, 16000)) != len(in) {
+		t.Fatal("same rate")
+	}
+}
+
+type scriptVoice struct {
+	mu       sync.Mutex
+	sent     []string
+	provider string
+}
+
+func (s *scriptVoice) Provider() string { return s.provider }
+func (s *scriptVoice) Send(_ context.Context, payload any) error {
+	raw, _ := json.Marshal(payload)
+	s.mu.Lock()
+	s.sent = append(s.sent, string(raw))
+	s.mu.Unlock()
+	return nil
+}
+func (s *scriptVoice) WritePCM(context.Context, []byte) error { return nil }
+func (s *scriptVoice) Read(ctx context.Context) (VoiceMsg, error) {
+	<-ctx.Done()
+	return VoiceMsg{}, ctx.Err()
+}
+func (s *scriptVoice) Close() error { return nil }
+
+func (s *scriptVoice) dump() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return strings.Join(s.sent, "\n")
+}
+
+func (s *scriptVoice) saw(needle string) bool {
+	return strings.Contains(s.dump(), needle)
+}
+
+func (s *scriptVoice) sawWithin(needle string, wait time.Duration) bool {
+	deadline := time.Now().Add(wait)
+	for time.Now().Before(deadline) {
+		if s.saw(needle) {
+			return true
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return s.saw(needle)
+}
+
+type atomicCount struct {
+	mu sync.Mutex
+	v  int
+}
+
+func (c *atomicCount) add() {
+	c.mu.Lock()
+	c.v++
+	c.mu.Unlock()
+}
+
+func (c *atomicCount) n() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.v
+}
+
+type keyError struct{ key string }
+
+func (e keyError) Error() string { return "dial " + e.key }
+
+func errContains(key string) error { return keyError{key: key} }

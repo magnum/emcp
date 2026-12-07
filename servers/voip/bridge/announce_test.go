@@ -110,7 +110,10 @@ func TestAnnounceRejectsBeforeAnyARIRequest(t *testing.T) {
 	if _, err := outbound.Prepare(map[string]any{"to": "+390000000001", "mode": "announce", "announce_text": "no"}); err == nil || err.Error() != "not_allowlisted" || hits != 0 {
 		t.Fatal(err, hits)
 	}
-	if _, err := outbound.Prepare(map[string]any{"to": "+390000000000", "mode": "conversation", "announce_text": "no"}); err == nil || err.Error() != "mode_unsupported" || hits != 0 {
+	if _, err := outbound.Prepare(map[string]any{"to": "+390000000000", "mode": "conversation", "purpose": "avviso"}); err == nil || err.Error() != "model_unconfigured" || hits != 0 {
+		t.Fatal(err, hits)
+	}
+	if _, err := outbound.Prepare(map[string]any{"to": "+390000000000", "mode": "transfer", "announce_text": "no"}); err == nil || err.Error() != "mode_unsupported" || hits != 0 {
 		t.Fatal(err, hits)
 	}
 }

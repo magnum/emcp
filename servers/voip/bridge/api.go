@@ -34,7 +34,7 @@ func (a *API) healthz(w http.ResponseWriter, _ *http.Request) {
 		"ari":         ari,
 		"audiosocket": "listening",
 		"emcp_ws":     a.Metrics != nil && a.Metrics.EmcpUp.Load() == 1,
-		"model_ws":    false,
+		"model_ws":    a.Metrics != nil && a.Metrics.ModelSessions.Load() > 0,
 	}
 	if a.Metrics != nil {
 		if p50, p95, ok := a.Metrics.RTT(); ok {
@@ -68,7 +68,7 @@ func view(call Call, now time.Time) map[string]any {
 	if seconds < 0 {
 		seconds = 0
 	}
-	return map[string]any{
+	body := map[string]any{
 		"call_id":          call.ID,
 		"direction":        call.Direction,
 		"from":             call.From,
@@ -78,6 +78,16 @@ func view(call Call, now time.Time) map[string]any {
 		"duration_s":       seconds,
 		"pending_requests": []any{},
 	}
+	if call.Outcome != "" {
+		body["outcome"] = call.Outcome
+	}
+	if call.Details != "" {
+		body["details"] = call.Details
+	}
+	if len(call.Turns) > 0 {
+		body["turns"] = call.Turns
+	}
+	return body
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

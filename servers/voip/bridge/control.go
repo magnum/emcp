@@ -26,6 +26,7 @@ type Control struct {
 	Registry *Registry
 	Metrics  *Metrics
 	Outbound *Outbound
+	Fast     *Fast
 	unit     time.Duration
 
 	mu      sync.Mutex
@@ -177,6 +178,9 @@ func (c *Control) handle(ctx context.Context, conn *websocket.Conn, message map[
 			c.policy = raw
 			c.mu.Unlock()
 		}
+		if c.Fast != nil {
+			c.Fast.Invalidate()
+		}
 	case "ack":
 		if id, ok := message["eventId"].(string); ok {
 			c.drop(id)
@@ -223,6 +227,17 @@ func (c *Control) answer(ctx context.Context, conn *websocket.Conn, message map[
 			c.Outbound.Begin(id)
 		}
 		return
+	case "say", "inject", "hangup":
+		args, _ := message["args"].(map[string]any)
+		if c.Outbound == nil {
+			ack["ok"] = false
+			ack["error"] = "unsupported"
+			break
+		}
+		if err := c.Outbound.commandTalk(op, args); err != nil {
+			ack["ok"] = false
+			ack["error"] = err.Error()
+		}
 	default:
 		ack["ok"] = false
 		ack["error"] = "unsupported"

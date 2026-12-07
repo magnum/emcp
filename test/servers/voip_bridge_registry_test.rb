@@ -131,9 +131,9 @@ class VoipBridgeRegistryTest < ActiveSupport::TestCase
     end
     @server.update!(allow_write: true)
     error = assert_raises(Emcp::Servers::Voip::Client::Error) do
-      @server.start_outbound(to: "+390000000000", purpose: "avviso", mode: "conversation", announce_text: "ciao")
+      @server.start_outbound(to: "+390000000000", purpose: "avviso", mode: "transfer", announce_text: "ciao")
     end
-    assert_equal "In questa fase mode deve essere announce", error.message
+    assert_equal "mode deve essere conversation o announce", error.message
     error = assert_raises(Emcp::Servers::Voip::Client::Error) do
       @server.start_outbound(to: "+390000000001", purpose: "avviso", mode: "announce", announce_text: "ciao")
     end
@@ -190,6 +190,60 @@ class VoipBridgeRegistryTest < ActiveSupport::TestCase
     }))
     again.join(2)
     assert_equal "dialing", result["status"]
+  end
+
+  test "conversation mode starts without announce text and status keeps the outcome" do
+    @server.update!(allow_write: true)
+    @server.persist_credentials!(
+      "VOIP_DEST_ALLOWLIST" => "+390000000000",
+      "VOIP_GROKBOT_WEBHOOK_URL" => "https://example.test/hook",
+      "VOIP_GROKBOT_WEBHOOK_AUTH" => "d" * 32,
+    )
+    client = connect
+    pop_message(client)
+    call_id = "c-#{'e' * 32}"
+
+    result = nil
+    worker = Thread.new do
+      result = @server.start_outbound(to: "+390000000000", purpose: "fissare un appuntamento", context: "domani pomeriggio", persona: "segreteria", mode: "conversation")
+    end
+    command = JSON.parse(pop_message(client))
+    assert_equal "conversation", command["args"]["mode"]
+    assert_equal "", command["args"]["announce_text"]
+    assert_equal "segreteria", command["args"]["persona"]
+    assert_equal "domani pomeriggio", command["args"]["context"]
+    client.driver.text(JSON.generate({
+      "type" => "ack", "commandId" => command["commandId"], "ok" => true,
+      "result" => { "call_id" => call_id, "status" => "dialing" }
+    }))
+    worker.join(2)
+    assert_equal "dialing", result["status"]
+
+    ended = {
+      "type" => "event", "eventId" => "evt-outcome", "name" => "call.ended", "callId" => call_id,
+      "summary" => "appuntamento martedì alle 10", "outcome" => "agreed", "details" => "martedì alle 10",
+      "turns" => [ { "role" => "agent", "text" => "Sono l'assistente automatico di Antonio Molinari." } ]
+    }
+    client.driver.text(JSON.generate(ended))
+    assert_equal true, JSON.parse(pop_message(client))["ok"]
+    status = Emcp::Servers::Voip::BridgeRegistry.status(@server.id, call_id)
+    assert_equal "agreed", status["outcome"]
+    assert_equal "martedì alle 10", status["details"]
+    assert_equal "agent", status["turns"].first["role"]
+    body = Webhook.where(webhookable: @server).order(:id).last.body
+    assert_includes body, "agreed"
+    assert_includes body, "martedì alle 10"
+
+    injected = nil
+    injector = Thread.new do
+      injected = @server.inject_context(call_id:, text: "Mario conferma martedì")
+    end
+    inject = JSON.parse(pop_message(client))
+    assert_equal "inject", inject["op"]
+    assert_equal "Mario conferma martedì", inject["args"]["text"]
+    client.driver.text(JSON.generate({ "type" => "ack", "commandId" => inject["commandId"], "ok" => true, "result" => { "ok" => true } }))
+    injector.join(2)
+    assert_equal true, injected["ok"]
   end
 
   private

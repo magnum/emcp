@@ -24,6 +24,8 @@ module Emcp
             "endReason" => message["endReason"],
             "summary" => message["summary"],
             "turns" => message["turns"],
+            "outcome" => message["outcome"],
+            "details" => message["details"],
             "requestId" => message["requestId"],
             "request" => message["request"],
             "deliverVia" => message["deliverVia"],
