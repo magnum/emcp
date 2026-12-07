@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -331,6 +332,7 @@ type eventExtra struct {
 	outcome string
 	details string
 	open    []string
+	pending []map[string]string
 }
 
 func (o *Outbound) emit(name, callID, to string, duration int, reason, purpose string, turns []map[string]string, extra *eventExtra) {
@@ -362,12 +364,22 @@ func (o *Outbound) emit(name, callID, to string, duration int, reason, purpose s
 		if len(extra.open) > 0 {
 			payload["openRequests"] = extra.open
 		}
+		if len(extra.pending) > 0 {
+			payload["pending_requests"] = extra.pending
+		}
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return
 	}
 	o.Events.Enqueue(payload["eventId"].(string), raw)
+	if name == "call.ended" {
+		outcome := ""
+		if extra != nil {
+			outcome = extra.outcome
+		}
+		log.Printf("call.ended sent call_id=%s outcome=%s end_reason=%s", callID, outcome, reason)
+	}
 }
 
 func (o *Outbound) policy() (cachedPolicy, error) {

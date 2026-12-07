@@ -246,6 +246,63 @@ class VoipBridgeRegistryTest < ActiveSupport::TestCase
     assert_equal true, injected["ok"]
   end
 
+  test "voip_call_status keeps a pending request and the ended transcript" do
+    @server.update!(allow_write: true)
+    @server.persist_credentials!(
+      "VOIP_DEST_ALLOWLIST" => "+390000000000",
+      "VOIP_GROKBOT_WEBHOOK_URL" => "https://example.test/hook",
+      "VOIP_GROKBOT_WEBHOOK_AUTH" => "d" * 32,
+    )
+    client = connect
+    pop_message(client)
+    call_id = "c-#{'f' * 32}"
+    client.driver.text(JSON.generate({
+      "type" => "event", "eventId" => "evt-request", "name" => "call.request", "callId" => call_id,
+      "requestId" => "req-1", "request" => "solo alle 21 con caparra", "deliverVia" => "whatsapp",
+      "direction" => "outbound", "to" => "+390000000000", "callStillLive" => true
+    }))
+    assert_equal true, JSON.parse(pop_message(client))["ok"]
+
+    live = Emcp::Servers::Voip::Client.new(@server).call_status(call_id)
+    assert_equal [ {
+      "request_id" => "req-1",
+      "request" => "solo alle 21 con caparra",
+      "deliver_via" => "whatsapp"
+    } ], live["pending_requests"]
+
+    client.driver.text(JSON.generate({
+      "type" => "event", "eventId" => "evt-ended", "name" => "call.ended", "callId" => call_id,
+      "outcome" => "pending",
+      "details" => "data domani, ora 20:30, persone 2, nome Antonio Molinari. Proposta: solo alle 21 con caparra",
+      "turns" => [
+        { "role" => "caller", "at" => "2026-12-07T18:00:00Z", "text" => "solo alle 21 con caparra" },
+        { "role" => "agent", "at" => "2026-12-07T18:00:04Z", "text" => "Devo chiedere, verifico" }
+      ],
+      "pending_requests" => [ {
+        "request_id" => "req-1",
+        "request" => "solo alle 21 con caparra",
+        "deliver_via" => "whatsapp"
+      } ]
+    }))
+    assert_equal true, JSON.parse(pop_message(client))["ok"]
+
+    status = Emcp::Servers::Voip::Client.new(@server).call_status(call_id)
+    assert_equal "pending", status["outcome"]
+    assert_includes status["details"], "ora 20:30"
+    assert_includes status["details"], "persone 2"
+    assert_includes status["details"], "Antonio Molinari"
+    assert_includes status["details"], "solo alle 21 con caparra"
+    assert_equal "caller", status["turns"].first["role"]
+    assert_equal "2026-12-07T18:00:00Z", status["turns"].first["at"]
+    assert_equal "agent", status["turns"].last["role"]
+    assert_equal "2026-12-07T18:00:04Z", status["turns"].last["at"]
+    assert_equal "solo alle 21 con caparra", status["pending_requests"].first["request"]
+
+    bodies = Webhook.where(webhookable: @server).order(:id).pluck(:body)
+    assert bodies.any? { |body| body.include?("call.request") && body.include?("solo alle 21 con caparra") }
+    assert bodies.any? { |body| body.include?("call.ended") && body.include?("pending") }
+  end
+
   private
 
   def connect

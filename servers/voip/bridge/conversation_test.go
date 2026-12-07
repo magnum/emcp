@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -314,23 +316,205 @@ func TestCallEndedCarriesTranscriptAndOutcome(t *testing.T) {
 	close(call.ready)
 	call.addTurn("caller", "domani pomeriggio")
 	call.addTurn("agent", openingLine)
-	call.onFunction("delegate_to_mario", "fn-1", `{"request":"prenota","deliver_via":"whatsapp"}`)
 	call.onFunction("end_call", "fn-2", `{"outcome":"agreed","details":"martedì alle 10"}`)
+	if current, _ := outbound.Registry.Get(id); current.State == "ended" {
+		t.Fatal("end_call hung up before playback")
+	}
+	call.handleEvent(map[string]any{"type": "response.done"})
+	if current, _ := outbound.Registry.Get(id); current.State == "ended" {
+		t.Fatal("response.done hung up")
+	}
+	call.handleEvent(map[string]any{"type": "response.output_audio.done"})
 	finished, ok := outbound.Registry.Get(id)
 	if !ok || finished.State != "ended" || finished.Outcome != "agreed" || finished.Details != "martedì alle 10" {
 		t.Fatalf("%+v %v", finished, ok)
 	}
-	outbound.Events.mu.Lock()
-	defer outbound.Events.mu.Unlock()
-	blob := ""
-	for _, item := range outbound.Events.unacked {
-		blob += string(item.body)
+	if len(finished.Turns) != 2 || finished.Turns[0]["role"] != "caller" || finished.Turns[0]["at"] == "" || finished.Turns[1]["role"] != "agent" {
+		t.Fatalf("%+v", finished.Turns)
 	}
-	if !strings.Contains(blob, `"name":"call.request"`) || !strings.Contains(blob, "prenota") {
-		t.Fatal(blob)
-	}
+	blob := queuedEvents(outbound)
 	if !strings.Contains(blob, `"name":"call.ended"`) || !strings.Contains(blob, `"outcome":"agreed"`) || !strings.Contains(blob, "martedì alle 10") || !strings.Contains(blob, openingLine) {
 		t.Fatal(blob)
+	}
+}
+
+func TestOutsideProposalMustDelegateToMario(t *testing.T) {
+	text := voiceInstructions("mario", "prenotare domani alle 20:30 per 2 persone", "nome Antonio Molinari")
+	for _, needle := range []string{
+		"DEVI chiamare il tool delegate_to_mario",
+		"fuori da scopo o contesto",
+		"non dire «verifico», «devo chiedere»",
+		"riepilogo",
+		"confermi?",
+		"saluto",
+		"pending, mai agreed",
+		"proposte ricevute",
+	} {
+		if !strings.Contains(text, needle) {
+			t.Fatal(needle)
+		}
+	}
+	outbound, id, call := conversationFixture(t)
+	if !strings.Contains(call.instructions, "DEVI chiamare il tool delegate_to_mario") {
+		t.Fatal(call.instructions)
+	}
+	call.handleEvent(map[string]any{"type": "conversation.item.input_audio_transcription.completed", "transcript": "solo alle 21 con caparra"})
+	call.handleEvent(map[string]any{"type": "response.output_audio_transcript.done", "transcript": "Devo chiedere, verifico e vi richiamo"})
+	seen, ok := outbound.Registry.Get(id)
+	if !ok || seen.State == "ended" {
+		t.Fatalf("%+v", seen)
+	}
+	body := view(seen, time.Now())
+	pending, _ := body["pending_requests"].([]any)
+	if len(pending) != 1 {
+		t.Fatalf("%#v", body["pending_requests"])
+	}
+	item, _ := pending[0].(map[string]string)
+	if item["request"] != "solo alle 21 con caparra" || item["deliver_via"] != "whatsapp" || item["request_id"] == "" {
+		t.Fatalf("%#v", pending[0])
+	}
+	if strings.Count(queuedEvents(outbound), `"name":"call.request"`) != 1 || !strings.Contains(queuedEvents(outbound), "solo alle 21 con caparra") {
+		t.Fatal(queuedEvents(outbound))
+	}
+	call.onFunction("delegate_to_mario", "fn-1", `{"request":"solo alle 21 con caparra","deliver_via":"whatsapp"}`)
+	if strings.Count(queuedEvents(outbound), `"name":"call.request"`) != 1 {
+		t.Fatal(queuedEvents(outbound))
+	}
+}
+
+func TestHangupWaitsUntilGoodbyePlaybackEnds(t *testing.T) {
+	outbound, id, call := conversationFixture(t)
+	voice := &scriptVoice{provider: "xai"}
+	call.voice = voice
+	call.onFunction("end_call", "fn-end", `{"outcome":"agreed","details":"domani alle 20:30, 2 persone, Antonio Molinari"}`)
+	if voice.saw(`"type":"response.create"`) || !voice.saw("function_call_output") {
+		t.Fatal(voice.dump())
+	}
+	if current, _ := outbound.Registry.Get(id); current.State == "ended" {
+		t.Fatal("end_call hung up")
+	}
+	call.handleEvent(map[string]any{"type": "response.done"})
+	if current, _ := outbound.Registry.Get(id); current.State == "ended" {
+		t.Fatal("response.done hung up")
+	}
+	call.pacer.Push(bytes.Repeat([]byte{9}, slin16Bytes*3))
+	call.handleEvent(map[string]any{"type": "response.done"})
+	if current, _ := outbound.Registry.Get(id); current.State == "ended" {
+		t.Fatal("response.done hung up with audio still buffered")
+	}
+	call.handleEvent(map[string]any{"type": "response.output_audio.done"})
+	if current, _ := outbound.Registry.Get(id); current.State == "ended" {
+		t.Fatal("hung up with audio still buffered")
+	}
+	for {
+		if _, ok := call.pacer.Take(); !ok {
+			break
+		}
+	}
+	call.mu.Lock()
+	call.lastWrite = time.Now()
+	call.mu.Unlock()
+	call.maybeHangup()
+	if current, _ := outbound.Registry.Get(id); current.State == "ended" {
+		t.Fatal("hung up before the last frame finished playing")
+	}
+	call.mu.Lock()
+	call.lastWrite = time.Now().Add(-30 * time.Millisecond)
+	call.mu.Unlock()
+	call.maybeHangup()
+	finished, ok := outbound.Registry.Get(id)
+	if !ok || finished.State != "ended" || finished.EndReason != "agent_hangup" || finished.Outcome != "agreed" {
+		t.Fatalf("%+v", finished)
+	}
+}
+
+func TestShortGoodbyePlaysBeforeHangup(t *testing.T) {
+	outbound, id, call := conversationFixture(t)
+	call.pacer.Push(bytes.Repeat([]byte{9}, 100))
+	call.onFunction("end_call", "fn-end", `{"outcome":"declined","details":"nessun tavolo"}`)
+	call.handleEvent(map[string]any{"type": "response.output_audio.done"})
+	if _, ok := call.pacer.Take(); ok {
+		t.Fatal("a short tail is not a full frame")
+	}
+	if call.pacer.Pending() == 0 {
+		t.Fatal("the tail was dropped")
+	}
+	if current, _ := outbound.Registry.Get(id); current.State == "ended" {
+		t.Fatal("hung up before the tail")
+	}
+	tail, ok := call.pacer.TakeClosing()
+	if !ok || len(tail) != slin16Bytes || call.pacer.Pending() != 0 {
+		t.Fatalf("tail %d pending %d", len(tail), call.pacer.Pending())
+	}
+	call.maybeHangup()
+	finished, _ := outbound.Registry.Get(id)
+	if finished.State != "ended" || finished.Outcome != "declined" {
+		t.Fatalf("%+v", finished)
+	}
+}
+
+func TestUnauthorizedAlternativeStaysPending(t *testing.T) {
+	outbound, id, call := conversationFixture(t)
+	call.handleEvent(map[string]any{"type": "conversation.item.input_audio_transcription.completed", "transcript": "solo alle 21 con caparra"})
+	call.handleEvent(map[string]any{"type": "response.output_audio_transcript.done", "transcript": "Devo chiedere, verifico"})
+	call.onFunction("end_call", "fn-end", `{"outcome":"agreed","details":"domani alle 20:30, 2 persone, Antonio Molinari"}`)
+	call.handleEvent(map[string]any{"type": "response.done"})
+	if current, _ := outbound.Registry.Get(id); current.State == "ended" {
+		t.Fatal("response.done hung up")
+	}
+	call.handleEvent(map[string]any{"type": "response.output_audio.done"})
+	finished, ok := outbound.Registry.Get(id)
+	if !ok || finished.State != "ended" || finished.Outcome != "pending" {
+		t.Fatalf("%+v", finished)
+	}
+	if !strings.Contains(finished.Details, "solo alle 21 con caparra") || !strings.Contains(finished.Details, "20:30") || !strings.Contains(finished.Details, "Antonio Molinari") {
+		t.Fatal(finished.Details)
+	}
+	blob := queuedEvents(outbound)
+	if !strings.Contains(blob, `"outcome":"pending"`) || !strings.Contains(blob, "Proposta: solo alle 21 con caparra") {
+		t.Fatal(blob)
+	}
+}
+
+func TestEndedCallKeepsTranscriptAndLogsWithoutSecrets(t *testing.T) {
+	outbound, id, call := conversationFixture(t)
+	call.handleEvent(map[string]any{"type": "conversation.item.input_audio_transcription.completed", "transcript": "domani alle 20:30 per due, nome Antonio Molinari"})
+	call.handleEvent(map[string]any{"type": "response.output_audio_transcript.done", "transcript": "Riepilogo: domani alle 20:30, due persone, Antonio Molinari. Confermi? Buonasera."})
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	call.onFunction("end_call", "fn-end", `{"outcome":"pending","details":"data domani, ora 20:30, persone 2, nome Antonio Molinari. Proposta: solo alle 21. sk-test-secret"}`)
+	call.handleEvent(map[string]any{"type": "response.output_audio.done"})
+	finished, ok := outbound.Registry.Get(id)
+	if !ok || finished.Outcome != "pending" {
+		t.Fatalf("%+v", finished)
+	}
+	if len(finished.Turns) != 2 || finished.Turns[0]["role"] != "caller" || finished.Turns[1]["role"] != "agent" {
+		t.Fatalf("%+v", finished.Turns)
+	}
+	for _, turn := range finished.Turns {
+		if turn["at"] == "" || turn["text"] == "" {
+			t.Fatalf("%+v", turn)
+		}
+	}
+	body := view(finished, time.Now())
+	if body["outcome"] != "pending" || !strings.Contains(body["details"].(string), "ora 20:30") || !strings.Contains(body["details"].(string), "persone 2") {
+		t.Fatalf("%#v", body)
+	}
+	blob := queuedEvents(outbound)
+	for _, needle := range []string{`"name":"call.ended"`, `"outcome":"pending"`, `"role":"caller"`, `"role":"agent"`, `"at":"`, "Antonio Molinari", "solo alle 21"} {
+		if !strings.Contains(blob, needle) {
+			t.Fatal(needle, blob)
+		}
+	}
+	line := buf.String()
+	if !strings.Contains(line, "call.ended sent") || !strings.Contains(line, "call_id="+id) || !strings.Contains(line, "outcome=pending") || !strings.Contains(line, "end_reason=agent_hangup") {
+		t.Fatal(line)
+	}
+	for _, secret := range []string{"+390000000000", "sk-test-secret", "Antonio Molinari", "solo alle 21", "20:30"} {
+		if strings.Contains(line, secret) {
+			t.Fatalf("journal leaked %s in %s", secret, line)
+		}
 	}
 }
 
@@ -474,6 +658,46 @@ func TestResample16kTo24k(t *testing.T) {
 	if len(resamplePCM(in, 16000, 16000)) != len(in) {
 		t.Fatal("same rate")
 	}
+}
+
+func conversationFixture(t *testing.T) (*Outbound, string, *talk) {
+	t.Helper()
+	ari := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(ari.Close)
+	outbound := newTestOutbound(ari, `{"destAllowlist":["+390000000000"],"maxCallsPerDay":5,"maxConcurrent":1,"maxCallSeconds":60}`)
+	outbound.DialVoice = func(context.Context, Config, string) (Voice, error) {
+		return &scriptVoice{provider: "xai"}, nil
+	}
+	outbound.Events.mu.Lock()
+	outbound.Events.up = true
+	outbound.Events.mu.Unlock()
+	result, err := outbound.Prepare(map[string]any{
+		"to":      "+390000000000",
+		"mode":    "conversation",
+		"purpose": "prenotare domani alle 20:30 per 2 persone",
+		"context": "nome Antonio Molinari",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := result["call_id"].(string)
+	call := outbound.getTalk(id)
+	call.voice = &scriptVoice{provider: "xai"}
+	close(call.ready)
+	return outbound, id, call
+}
+
+func queuedEvents(outbound *Outbound) string {
+	outbound.Events.mu.Lock()
+	defer outbound.Events.mu.Unlock()
+	var b strings.Builder
+	for _, item := range outbound.Events.unacked {
+		b.Write(item.body)
+		b.WriteByte('\n')
+	}
+	return b.String()
 }
 
 type scriptVoice struct {

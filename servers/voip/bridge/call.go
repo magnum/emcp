@@ -22,6 +22,7 @@ type Call struct {
 	Outcome   string
 	Details   string
 	Turns     []map[string]string
+	Pending   []map[string]string
 }
 
 type Registry struct {
@@ -113,7 +114,7 @@ func (r *Registry) CallIDForChannel(channelID string) (string, bool) {
 	return id, ok
 }
 
-func (r *Registry) SetResult(id, outcome, details string, turns []map[string]string) {
+func (r *Registry) SetResult(id, outcome, details string, turns []map[string]string, pending []map[string]string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	call := r.calls[id]
@@ -123,6 +124,21 @@ func (r *Registry) SetResult(id, outcome, details string, turns []map[string]str
 	call.Outcome = outcome
 	call.Details = details
 	call.Turns = append([]map[string]string(nil), turns...)
+	call.Pending = append([]map[string]string(nil), pending...)
+}
+
+func (r *Registry) AddPending(id string, item map[string]string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	call := r.calls[id]
+	if call == nil {
+		return
+	}
+	copied := make(map[string]string, len(item))
+	for key, value := range item {
+		copied[key] = value
+	}
+	call.Pending = append(call.Pending, copied)
 }
 
 func (r *Registry) Finish(id, reason string) (Call, bool) {

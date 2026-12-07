@@ -200,6 +200,15 @@ module Emcp
           current["outcome"] = message["outcome"] if message["outcome"]
           current["details"] = message["details"] if message.key?("details")
           current["turns"] = message["turns"] if message["turns"]
+          if name == "call.request"
+            current["pending_requests"] = Array(current["pending_requests"]) + [ {
+              "request_id" => message["requestId"].to_s,
+              "request" => message["request"].to_s,
+              "deliver_via" => message["deliverVia"].presence || "whatsapp"
+            } ]
+          elsif message["pending_requests"].is_a?(Array)
+            current["pending_requests"] = message["pending_requests"]
+          end
           calls[call_id] = current
         end
       end

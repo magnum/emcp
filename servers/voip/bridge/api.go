@@ -68,6 +68,10 @@ func view(call Call, now time.Time) map[string]any {
 	if seconds < 0 {
 		seconds = 0
 	}
+	pending := make([]any, 0, len(call.Pending))
+	for _, item := range call.Pending {
+		pending = append(pending, item)
+	}
 	body := map[string]any{
 		"call_id":          call.ID,
 		"direction":        call.Direction,
@@ -76,7 +80,7 @@ func view(call Call, now time.Time) map[string]any {
 		"state":            call.State,
 		"started_at":       call.Started.Format(time.RFC3339),
 		"duration_s":       seconds,
-		"pending_requests": []any{},
+		"pending_requests": pending,
 	}
 	if call.Outcome != "" {
 		body["outcome"] = call.Outcome

@@ -188,20 +188,20 @@ func voiceTools(cfg Config) []any {
 			},
 			"required": []any{"server", "tool"},
 		}),
-		functionTool("delegate_to_mario", "Passa una richiesta a Mario e conferma subito. Non aspetta il risultato: arriva dopo, su WhatsApp o con un inject.", map[string]any{
+		functionTool("delegate_to_mario", "Obbligatorio quando la controparte propone qualcosa fuori da scopo o contesto. Passa la proposta a Mario e conferma subito. Non aspetta il risultato: arriva dopo, su WhatsApp o con un inject.", map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"request":     map[string]any{"type": "string"},
+				"request":     map[string]any{"type": "string", "description": "La proposta ricevuta, con data, ora, persone e nome"},
 				"deliver_via": map[string]any{"type": "string", "enum": []any{"whatsapp"}},
 			},
 			"required": []any{"request"},
 		}),
-		functionTool("end_call", "Chiude la chiamata e registra l'esito. outcome è agreed, declined, callback o unspecified. details sono i dettagli concordati.", map[string]any{
+		functionTool("end_call", "Chiude la chiamata dopo riepilogo, conferma esplicita e saluto. outcome è agreed, declined, pending o failed. details riporta data, ora, persone, nome e le proposte ricevute. Un'alternativa non autorizzata è pending, mai agreed.", map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"reason":  map[string]any{"type": "string"},
-				"outcome": map[string]any{"type": "string"},
-				"details": map[string]any{"type": "string"},
+				"outcome": map[string]any{"type": "string", "enum": []any{"agreed", "declined", "pending", "failed"}},
+				"details": map[string]any{"type": "string", "description": "Data, ora, persone, nome e proposte ricevute"},
 			},
 			"required": []any{"outcome"},
 		}),

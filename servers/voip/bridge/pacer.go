@@ -37,6 +37,41 @@ func (p *Pacer) Take() ([]byte, bool) {
 	return frame, true
 }
 
+// Pending is audio generated but not yet handed to the socket.
+func (p *Pacer) Pending() int {
+	if p == nil {
+		return 0
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.buf)
+}
+
+// TakeClosing returns the next frame after the model has finished speaking,
+// including one unprimed frame and a short tail padded with silence.
+func (p *Pacer) TakeClosing() ([]byte, bool) {
+	if p == nil {
+		return nil, false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.buf) == 0 {
+		return nil, false
+	}
+	var frame []byte
+	if len(p.buf) >= slin16Bytes {
+		frame = append([]byte(nil), p.buf[:slin16Bytes]...)
+		p.buf = append([]byte(nil), p.buf[slin16Bytes:]...)
+	} else {
+		frame = make([]byte, slin16Bytes)
+		copy(frame, p.buf)
+		p.buf = nil
+		p.primed = false
+	}
+	p.played += slin16Bytes
+	return frame, true
+}
+
 // Flush stops playout. The result is how many milliseconds were already handed
 // to the socket, which is the audio_end_ms of a barge-in truncate.
 func (p *Pacer) Flush() int {

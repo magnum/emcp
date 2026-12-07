@@ -44,6 +44,14 @@ type talk struct {
 	outcome        string
 	details        string
 	requests       []string
+	pending        []map[string]string
+	closing        bool
+	audioDone      bool
+	hung           bool
+	delegated      bool
+	proposal       bool
+	proposalText   string
+	lastWrite      time.Time
 	speechStopped  time.Time
 	metrics        *Metrics
 	stop           func(reason string)
@@ -311,6 +319,11 @@ func (call *talk) readModel() {
 		}
 		if len(msg.PCM) > 0 {
 			call.pacer.Push(msg.PCM)
+			call.mu.Lock()
+			if call.closing {
+				call.audioDone = false
+			}
+			call.mu.Unlock()
 		}
 		if msg.JSON != nil {
 			call.handleEvent(msg.JSON)
@@ -327,9 +340,18 @@ func (call *talk) writeAudio(conn net.Conn) {
 			return
 		case <-ticker.C:
 			frame, ok := call.pacer.Take()
+			if !ok && call.playbackClosing() {
+				frame, ok = call.pacer.TakeClosing()
+			}
 			if !ok {
+				if call.playbackClosing() {
+					call.maybeHangup()
+				}
 				continue
 			}
+			call.mu.Lock()
+			call.lastWrite = time.Now()
+			call.mu.Unlock()
 			call.noteFirstAudio()
 			if err := WriteFrame(conn, typeSlin16, frame); err != nil {
 				return
@@ -379,8 +401,14 @@ func (call *talk) handleEvent(event map[string]any) {
 				call.mu.Unlock()
 			}
 		}
+	case "response.output_audio.done":
+		call.noteAudioComplete(true)
+	case "response.done":
+		// Generation finished. This is not a hangup: the pacer may still be
+		// playing. It only means no more audio is coming once some exists.
+		call.noteAudioComplete(false)
 	case "response.output_audio_transcript.done":
-		call.addTurn("agent", stringField(event, "transcript"))
+		call.noteAgent(stringField(event, "transcript"))
 	case "conversation.item.input_audio_transcription.completed":
 		call.addTurn("caller", firstText(event, "transcript", "text"))
 	case "response.function_call_arguments.done":
@@ -401,11 +429,10 @@ func (call *talk) onFunction(name, callID string, raw any) {
 			call.outcome = outcome
 		}
 		call.details = stringField(args, "details")
+		call.closing = true
 		call.mu.Unlock()
-		_ = call.functionOut(callID, map[string]any{"ok": true})
-		if call.stop != nil {
-			call.stop("agent_hangup")
-		}
+		_ = call.functionAck(callID, map[string]any{"ok": true})
+		call.maybeHangup()
 	case "fast_tool":
 		call.fastTool(callID, stringField(args, "server"), stringField(args, "tool"), nestedArgs(args["args"]))
 	default:
@@ -417,7 +444,24 @@ func (call *talk) delegate(callID, request, via string) {
 	if via == "" {
 		via = "whatsapp"
 	}
+	call.mu.Lock()
+	if call.delegated {
+		call.mu.Unlock()
+		if callID != "" {
+			_ = call.functionAck(callID, map[string]any{"accepted": true})
+		}
+		return
+	}
+	call.delegated = true
+	call.proposal = true
+	if strings.TrimSpace(request) != "" {
+		call.proposalText = strings.TrimSpace(request)
+	}
+	call.mu.Unlock()
 	accepted := call.enqueue(request, via)
+	if callID == "" {
+		return
+	}
 	status := "queued"
 	if accepted {
 		status = "accepted"
@@ -487,14 +531,21 @@ func (call *talk) speakExact(text string) {
 }
 
 func (call *talk) functionOut(callID string, result map[string]any) error {
+	if err := call.functionAck(callID, result); err != nil {
+		return err
+	}
 	if call.voice == nil {
 		return nil
 	}
-	raw, _ := json.Marshal(result)
-	if err := call.voice.Send(call.ctx, functionOutput(callID, string(raw))); err != nil {
-		return err
-	}
 	return call.voice.Send(call.ctx, map[string]any{"type": "response.create"})
+}
+
+func (call *talk) functionAck(callID string, result map[string]any) error {
+	if call.voice == nil || callID == "" {
+		return nil
+	}
+	raw, _ := json.Marshal(result)
+	return call.voice.Send(call.ctx, functionOutput(callID, string(raw)))
 }
 
 func (call *talk) Inject(text string, verbatim bool) {
@@ -535,6 +586,115 @@ func (call *talk) flush() {
 	}
 }
 
+func (call *talk) noteAgent(text string) {
+	call.addTurn("agent", text)
+	if !needsMario(text) {
+		return
+	}
+	request := call.latestCaller()
+	if request == "" {
+		request = strings.TrimSpace(text)
+	}
+	call.delegate("", request, "whatsapp")
+}
+
+func needsMario(text string) bool {
+	folded := strings.ToLower(text)
+	for _, phrase := range []string{"verifico", "devo chiedere", "vi richiamo", "ti richiamo"} {
+		if strings.Contains(folded, phrase) {
+			return true
+		}
+	}
+	return false
+}
+
+func (call *talk) latestCaller() string {
+	call.mu.Lock()
+	defer call.mu.Unlock()
+	for i := len(call.turns) - 1; i >= 0; i-- {
+		if call.turns[i]["role"] == "caller" {
+			return call.turns[i]["text"]
+		}
+	}
+	return ""
+}
+
+func (call *talk) noteAudioComplete(forced bool) {
+	call.mu.Lock()
+	played := !call.lastWrite.IsZero()
+	call.mu.Unlock()
+	pending := 0
+	if call.pacer != nil {
+		pending = call.pacer.Pending()
+	}
+	if !forced && !played && pending == 0 {
+		return
+	}
+	call.mu.Lock()
+	call.audioDone = true
+	call.mu.Unlock()
+	call.maybeHangup()
+}
+
+func (call *talk) playbackClosing() bool {
+	call.mu.Lock()
+	defer call.mu.Unlock()
+	return call.closing && call.audioDone
+}
+
+func (call *talk) maybeHangup() {
+	call.mu.Lock()
+	if !call.closing || !call.audioDone || call.hung {
+		call.mu.Unlock()
+		return
+	}
+	if call.pacer != nil && call.pacer.Pending() > 0 {
+		call.mu.Unlock()
+		return
+	}
+	if !call.lastWrite.IsZero() && time.Since(call.lastWrite) < 20*time.Millisecond {
+		call.mu.Unlock()
+		return
+	}
+	call.hung = true
+	stop := call.stop
+	call.mu.Unlock()
+	if stop != nil {
+		stop("agent_hangup")
+	}
+}
+
+func (call *talk) normalizeOutcome() {
+	outcome := canonicalOutcome(call.outcome)
+	if outcome == "" {
+		if call.proposal {
+			outcome = "pending"
+		} else {
+			outcome = "failed"
+		}
+	}
+	if call.proposal && outcome == "agreed" {
+		outcome = "pending"
+	}
+	call.outcome = outcome
+	proposal := strings.TrimSpace(call.proposalText)
+	if call.proposal && proposal != "" && !strings.Contains(strings.ToLower(call.details), strings.ToLower(proposal)) {
+		if strings.TrimSpace(call.details) != "" {
+			call.details = strings.TrimSpace(call.details) + ". "
+		}
+		call.details += "Proposta: " + proposal
+	}
+}
+
+func canonicalOutcome(outcome string) string {
+	switch strings.ToLower(strings.TrimSpace(outcome)) {
+	case "agreed", "declined", "pending", "failed":
+		return strings.ToLower(strings.TrimSpace(outcome))
+	default:
+		return ""
+	}
+}
+
 func (call *talk) addTurn(role, text string) {
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -572,15 +732,14 @@ func (o *Outbound) finishTalk(id, reason string) {
 		_, _, _ = o.ARI.do(context.Background(), http.MethodDelete, "/bridges/"+url.PathEscape(call.bridgeID), nil)
 	}
 	call.mu.Lock()
+	call.normalizeOutcome()
 	outcome := call.outcome
 	details := call.details
 	turns := append([]map[string]string(nil), call.turns...)
 	open := append([]string(nil), call.requests...)
+	pending := append([]map[string]string(nil), call.pending...)
 	call.mu.Unlock()
-	if outcome == "" {
-		outcome = "unspecified"
-	}
-	o.Registry.SetResult(id, outcome, details, turns)
+	o.Registry.SetResult(id, outcome, details, turns, pending)
 	finished, ok := o.Registry.Finish(id, reason)
 	if !ok {
 		return
@@ -598,6 +757,7 @@ func (o *Outbound) finishTalk(id, reason string) {
 		outcome: outcome,
 		details: details,
 		open:    open,
+		pending: pending,
 	})
 }
 
@@ -679,33 +839,44 @@ func (o *Outbound) commandTalk(op string, args map[string]any) error {
 
 func (o *Outbound) rememberRequest(id, request, via string) bool {
 	requestID := newEventID()
-	live := o.Events != nil && o.Events.Connected()
-	if o.Events != nil {
-		payload := map[string]any{
-			"type":          "event",
-			"eventId":       newEventID(),
-			"name":          "call.request",
-			"callId":        id,
-			"requestId":     requestID,
-			"direction":     "outbound",
-			"to":            "",
-			"request":       request,
-			"deliverVia":    via,
-			"callStillLive": true,
-			"sentAt":        time.Now().UTC().Format(time.RFC3339),
-		}
-		if call := o.getTalk(id); call != nil {
-			payload["to"] = call.to
-			call.mu.Lock()
-			call.requests = append(call.requests, requestID)
-			call.mu.Unlock()
-		}
-		raw, err := json.Marshal(payload)
-		if err == nil {
-			o.Events.Enqueue(payload["eventId"].(string), raw)
-		}
+	item := map[string]string{
+		"request_id":  requestID,
+		"request":     request,
+		"deliver_via": via,
 	}
-	return live
+	var number string
+	if call := o.getTalk(id); call != nil {
+		number = call.to
+		call.mu.Lock()
+		call.requests = append(call.requests, requestID)
+		call.pending = append(call.pending, item)
+		call.mu.Unlock()
+	}
+	if o.Registry != nil {
+		o.Registry.AddPending(id, item)
+	}
+	if o.Events == nil {
+		return false
+	}
+	payload := map[string]any{
+		"type":          "event",
+		"eventId":       newEventID(),
+		"name":          "call.request",
+		"callId":        id,
+		"requestId":     requestID,
+		"direction":     "outbound",
+		"to":            number,
+		"request":       request,
+		"deliverVia":    via,
+		"callStillLive": true,
+		"sentAt":        time.Now().UTC().Format(time.RFC3339),
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return false
+	}
+	o.Events.Enqueue(payload["eventId"].(string), raw)
+	return o.Events.Connected()
 }
 
 func forceMessage(text string) map[string]any {
