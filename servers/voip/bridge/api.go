@@ -85,8 +85,8 @@ func view(call Call, now time.Time) map[string]any {
 	if call.Outcome != "" {
 		body["outcome"] = call.Outcome
 	}
-	if call.Details != "" {
-		body["details"] = call.Details
+	if call.Outcome != "" || call.Details != "" || call.Inferred {
+		body["details"] = map[string]any{"text": call.Details, "inferred": call.Inferred}
 	}
 	if len(call.Turns) > 0 {
 		body["turns"] = call.Turns

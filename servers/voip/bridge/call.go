@@ -21,6 +21,7 @@ type Call struct {
 	MediaID   string
 	Outcome   string
 	Details   string
+	Inferred  bool
 	Turns     []map[string]string
 	Pending   []map[string]string
 }
@@ -114,7 +115,7 @@ func (r *Registry) CallIDForChannel(channelID string) (string, bool) {
 	return id, ok
 }
 
-func (r *Registry) SetResult(id, outcome, details string, turns []map[string]string, pending []map[string]string) {
+func (r *Registry) SetResult(id, outcome, details string, inferred bool, turns []map[string]string, pending []map[string]string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	call := r.calls[id]
@@ -123,6 +124,7 @@ func (r *Registry) SetResult(id, outcome, details string, turns []map[string]str
 	}
 	call.Outcome = outcome
 	call.Details = details
+	call.Inferred = inferred
 	call.Turns = append([]map[string]string(nil), turns...)
 	call.Pending = append([]map[string]string(nil), pending...)
 }

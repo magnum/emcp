@@ -196,14 +196,19 @@ func voiceTools(cfg Config) []any {
 			},
 			"required": []any{"request"},
 		}),
-		functionTool("end_call", "Chiude la chiamata dopo riepilogo, conferma esplicita e saluto. outcome è agreed, declined, pending o failed. details riporta data, ora, persone, nome e le proposte ricevute. Un'alternativa non autorizzata è pending, mai agreed.", map[string]any{
+		functionTool("set_outcome", "Obbligatorio prima di qualunque chiusura avviata da te. Registra outcome e details, poi aspetta questo ack: end_call prima della risposta non riaggancia. Un'alternativa non autorizzata è pending, mai agreed.", map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"reason":  map[string]any{"type": "string"},
 				"outcome": map[string]any{"type": "string", "enum": []any{"agreed", "declined", "pending", "failed"}},
 				"details": map[string]any{"type": "string", "description": "Data, ora, persone, nome e proposte ricevute"},
 			},
-			"required": []any{"outcome"},
+			"required": []any{"outcome", "details"},
+		}),
+		functionTool("end_call", "Riaggancia solo dopo l'ack di set_outcome, il riepilogo, la conferma esplicita e il saluto. Non porta l'esito: quello è già in set_outcome.", map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"reason": map[string]any{"type": "string"},
+			},
 		}),
 	}
 	_ = cfg

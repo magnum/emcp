@@ -32,9 +32,11 @@ type Config struct {
 	ModelProvider        string
 	XAIKey               string
 	XAIModel             string
+	XAITextModel         string
 	XAIVoice             string
 	OpenAIKey            string
 	OpenAIModel          string
+	OpenAITextModel      string
 	OpenAIVoice          string
 	VadSilence           time.Duration
 	Prewarm              bool
@@ -68,9 +70,11 @@ func Load() (Config, error) {
 		ModelProvider:        getenv("MODEL_PROVIDER", "xai"),
 		XAIKey:               os.Getenv("XAI_API_KEY"),
 		XAIModel:             getenv("XAI_MODEL", "grok-voice-latest"),
+		XAITextModel:         getenv("XAI_TEXT_MODEL", "grok-4.7"),
 		XAIVoice:             getenv("XAI_VOICE", "eve"),
 		OpenAIKey:            os.Getenv("OPENAI_API_KEY"),
 		OpenAIModel:          getenv("OPENAI_MODEL", "gpt-realtime"),
+		OpenAITextModel:      getenv("OPENAI_TEXT_MODEL", "gpt-4o-mini"),
 		OpenAIVoice:          getenv("OPENAI_VOICE", "alloy"),
 		VadSilence:           msEnv("VAD_SILENCE_MS", 400*time.Millisecond),
 		Prewarm:              envDefaultOn("PREWARM"),

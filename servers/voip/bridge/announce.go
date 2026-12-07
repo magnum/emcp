@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // Outbound places an announce call or a realtime conversation. The ack is sent
@@ -29,10 +30,15 @@ type Outbound struct {
 	DialVoice VoiceDial
 	Hub       *MediaHub
 	Fast      *Fast
+	// Infer classifies a transcript after the other party hangs up. Tests set it.
+	// Production leaves it nil and uses the text chat endpoint.
+	Infer   OutcomeInfer
+	NoGrace bool
 
 	mu      sync.Mutex
 	pending map[string]*announceCall
 	talks   map[string]*talk
+	ending  map[string]struct{}
 	daily   map[string]int
 }
 
@@ -235,8 +241,8 @@ func (o *Outbound) HandleGone(channelID string) bool {
 		callID = o.callByChannel(channelID)
 		known = callID != ""
 	}
-	if !known {
-		return false
+	if !known || o.isEnding(callID) {
+		return known
 	}
 	record, exists := o.Registry.Get(callID)
 	if !exists || record.Direction != "outbound" {
@@ -330,7 +336,7 @@ func (o *Outbound) fail(callID, reason string) {
 
 type eventExtra struct {
 	outcome string
-	details string
+	details map[string]any
 	open    []string
 	pending []map[string]string
 }
@@ -355,12 +361,19 @@ func (o *Outbound) emit(name, callID, to string, duration int, reason, purpose s
 	if purpose != "" {
 		payload["summary"] = purpose
 	}
-	if len(turns) > 0 {
+	if name == "call.ended" || name == "call.failed" {
+		if turns == nil {
+			turns = []map[string]string{}
+		}
+		payload["turns"] = turns
+	} else if len(turns) > 0 {
 		payload["turns"] = turns
 	}
 	if extra != nil {
 		payload["outcome"] = extra.outcome
-		payload["details"] = extra.details
+		if extra.details != nil {
+			payload["details"] = extra.details
+		}
 		if len(extra.open) > 0 {
 			payload["openRequests"] = extra.open
 		}
@@ -373,12 +386,16 @@ func (o *Outbound) emit(name, callID, to string, duration int, reason, purpose s
 		return
 	}
 	o.Events.Enqueue(payload["eventId"].(string), raw)
-	if name == "call.ended" {
+	if name == "call.ended" || name == "call.failed" {
 		outcome := ""
 		if extra != nil {
 			outcome = extra.outcome
 		}
-		log.Printf("call.ended sent call_id=%s outcome=%s end_reason=%s", callID, outcome, reason)
+		chars := 0
+		for _, turn := range turns {
+			chars += utf8.RuneCountInString(turn["text"])
+		}
+		log.Printf("%s sent call_id=%s outcome=%s end_reason=%s transcript_chars=%d", name, callID, outcome, reason, chars)
 	}
 }
 

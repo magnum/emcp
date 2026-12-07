@@ -43,6 +43,8 @@ type talk struct {
 	turns          []map[string]string
 	outcome        string
 	details        string
+	outcomeAcked   bool
+	inferred       bool
 	requests       []string
 	pending        []map[string]string
 	closing        bool
@@ -407,10 +409,14 @@ func (call *talk) handleEvent(event map[string]any) {
 		// Generation finished. This is not a hangup: the pacer may still be
 		// playing. It only means no more audio is coming once some exists.
 		call.noteAudioComplete(false)
-	case "response.output_audio_transcript.done":
-		call.noteAgent(stringField(event, "transcript"))
-	case "conversation.item.input_audio_transcription.completed":
-		call.addTurn("caller", firstText(event, "transcript", "text"))
+	case "response.output_audio_transcript.delta", "response.audio_transcript.delta":
+		call.upsertTurn("agent", stringField(event, "item_id"), stringField(event, "delta"), false)
+	case "response.output_audio_transcript.done", "response.audio_transcript.done":
+		text := firstText(event, "transcript", "text")
+		call.upsertTurn("agent", stringField(event, "item_id"), text, true)
+		call.maybeDelegate(text)
+	case "conversation.item.input_audio_transcription.updated", "conversation.item.input_audio_transcription.completed":
+		call.upsertTurn("caller", stringField(event, "item_id"), firstText(event, "transcript", "text"), true)
 	case "response.function_call_arguments.done":
 		call.onFunction(stringField(event, "name"), stringField(event, "call_id"), event["arguments"])
 	case "error":
@@ -423,12 +429,31 @@ func (call *talk) onFunction(name, callID string, raw any) {
 	switch name {
 	case "delegate_to_mario":
 		call.delegate(callID, stringField(args, "request"), stringField(args, "deliver_via"))
+	case "set_outcome":
+		outcome := canonicalOutcome(stringField(args, "outcome"))
+		if outcome == "" {
+			_ = call.functionAck(callID, map[string]any{"ok": false, "error": "outcome_invalid"})
+			return
+		}
+		call.mu.Lock()
+		call.outcome = outcome
+		call.details = stringField(args, "details")
+		call.mu.Unlock()
+		if err := call.functionAck(callID, map[string]any{"ok": true}); err != nil {
+			return
+		}
+		call.mu.Lock()
+		call.outcomeAcked = true
+		call.mu.Unlock()
 	case "end_call":
 		call.mu.Lock()
-		if outcome := stringField(args, "outcome"); outcome != "" {
-			call.outcome = outcome
+		acked := call.outcomeAcked
+		call.mu.Unlock()
+		if !acked {
+			_ = call.functionAck(callID, map[string]any{"ok": false, "error": "set_outcome_required"})
+			return
 		}
-		call.details = stringField(args, "details")
+		call.mu.Lock()
 		call.closing = true
 		call.mu.Unlock()
 		_ = call.functionAck(callID, map[string]any{"ok": true})
@@ -586,8 +611,7 @@ func (call *talk) flush() {
 	}
 }
 
-func (call *talk) noteAgent(text string) {
-	call.addTurn("agent", text)
+func (call *talk) maybeDelegate(text string) {
 	if !needsMario(text) {
 		return
 	}
@@ -596,6 +620,41 @@ func (call *talk) noteAgent(text string) {
 		request = strings.TrimSpace(text)
 	}
 	call.delegate("", request, "whatsapp")
+}
+
+func (call *talk) upsertTurn(role, itemID, text string, replace bool) {
+	if replace {
+		text = strings.TrimSpace(text)
+	}
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	if role != "caller" && role != "agent" {
+		return
+	}
+	call.mu.Lock()
+	defer call.mu.Unlock()
+	if itemID != "" {
+		for i := range call.turns {
+			if call.turns[i]["item"] == itemID && call.turns[i]["role"] == role {
+				if replace {
+					call.turns[i]["text"] = text
+				} else {
+					call.turns[i]["text"] += text
+				}
+				return
+			}
+		}
+	}
+	turn := map[string]string{
+		"role": role,
+		"at":   time.Now().UTC().Format(time.RFC3339),
+		"text": text,
+	}
+	if itemID != "" {
+		turn["item"] = itemID
+	}
+	call.turns = append(call.turns, turn)
 }
 
 func needsMario(text string) bool {
@@ -714,6 +773,17 @@ func (o *Outbound) finishTalk(id, reason string) {
 	if call == nil {
 		return
 	}
+	o.markEnding(id)
+	if (reason == "caller_hangup" || reason == "remote_hangup") && !o.NoGrace {
+		timer := time.NewTimer(transcriptGrace)
+		select {
+		case <-call.ctx.Done():
+			if !timer.Stop() {
+				<-timer.C
+			}
+		case <-timer.C:
+		}
+	}
 	call.cancel()
 	select {
 	case <-call.ready:
@@ -731,15 +801,36 @@ func (o *Outbound) finishTalk(id, reason string) {
 	if call.bridgeID != "" && o.ARI != nil {
 		_, _, _ = o.ARI.do(context.Background(), http.MethodDelete, "/bridges/"+url.PathEscape(call.bridgeID), nil)
 	}
+	if reason == "caller_hangup" || reason == "remote_hangup" {
+		call.mu.Lock()
+		acked := call.outcomeAcked
+		sample := publicTurns(call.turns)
+		call.mu.Unlock()
+		if !acked && len(sample) > 0 {
+			outcome, details, ok := o.infer(call.purpose, sample)
+			if ok {
+				if canonical := canonicalOutcome(outcome); canonical != "" {
+					call.mu.Lock()
+					call.outcome = canonical
+					if strings.TrimSpace(details) != "" {
+						call.details = strings.TrimSpace(details)
+					}
+					call.inferred = true
+					call.mu.Unlock()
+				}
+			}
+		}
+	}
 	call.mu.Lock()
 	call.normalizeOutcome()
 	outcome := call.outcome
 	details := call.details
-	turns := append([]map[string]string(nil), call.turns...)
+	inferred := call.inferred
+	turns := publicTurns(call.turns)
 	open := append([]string(nil), call.requests...)
 	pending := append([]map[string]string(nil), call.pending...)
 	call.mu.Unlock()
-	o.Registry.SetResult(id, outcome, details, turns, pending)
+	o.Registry.SetResult(id, outcome, details, inferred, turns, pending)
 	finished, ok := o.Registry.Finish(id, reason)
 	if !ok {
 		return
@@ -755,7 +846,7 @@ func (o *Outbound) finishTalk(id, reason string) {
 	}
 	o.emit(name, id, call.to, int(time.Since(finished.Started).Seconds()), reason, summary, turns, &eventExtra{
 		outcome: outcome,
-		details: details,
+		details: map[string]any{"text": details, "inferred": inferred},
 		open:    open,
 		pending: pending,
 	})
@@ -774,6 +865,44 @@ func (o *Outbound) getTalk(id string) *talk {
 		return nil
 	}
 	return o.talks[id]
+}
+
+func publicTurns(turns []map[string]string) []map[string]string {
+	out := make([]map[string]string, 0, len(turns))
+	for _, turn := range turns {
+		out = append(out, map[string]string{
+			"role": turn["role"],
+			"at":   turn["at"],
+			"text": turn["text"],
+		})
+	}
+	return out
+}
+
+func (o *Outbound) infer(purpose string, turns []map[string]string) (string, string, bool) {
+	if o != nil && o.Infer != nil {
+		return o.Infer(purpose, turns)
+	}
+	if o == nil {
+		return "", "", false
+	}
+	return inferOutcomeHTTP(o.Config, purpose, turns)
+}
+
+func (o *Outbound) markEnding(id string) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.ending == nil {
+		o.ending = map[string]struct{}{}
+	}
+	o.ending[id] = struct{}{}
+}
+
+func (o *Outbound) isEnding(id string) bool {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	_, ok := o.ending[id]
+	return ok
 }
 
 func (o *Outbound) takeTalk(id string) *talk {

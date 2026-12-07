@@ -303,6 +303,42 @@ class VoipBridgeRegistryTest < ActiveSupport::TestCase
     assert bodies.any? { |body| body.include?("call.ended") && body.include?("pending") }
   end
 
+  test "voip_call_status shows outcome details and the transcript" do
+    client = connect
+    pop_message(client)
+    call_id = "c-#{'a' * 32}"
+    client.driver.text(JSON.generate({
+      "type" => "event", "eventId" => "evt-transcript", "name" => "call.ended", "callId" => call_id,
+      "outcome" => "pending",
+      "details" => { "text" => "proposta alle 21, 2 persone", "inferred" => true },
+      "turns" => [
+        { "role" => "caller", "at" => "2026-12-07T01:21:00Z", "text" => "solo alle 21" },
+        { "role" => "agent", "at" => "2026-12-07T01:21:04Z", "text" => "verifico" }
+      ]
+    }))
+    assert_equal true, JSON.parse(pop_message(client))["ok"]
+
+    status = Emcp::Servers::Voip::Client.new(@server).call_status(call_id)
+    assert_equal "pending", status["outcome"]
+    assert_equal true, status["details"]["inferred"]
+    assert_equal "proposta alle 21, 2 persone", status["details"]["text"]
+    assert_equal "caller", status["turns"].first["role"]
+    assert_equal "2026-12-07T01:21:00Z", status["turns"].first["at"]
+    assert_equal "solo alle 21", status["turns"].first["text"]
+    assert_equal "agent", status["turns"].last["role"]
+
+    missed = "c-#{'b' * 32}"
+    client.driver.text(JSON.generate({
+      "type" => "event", "eventId" => "evt-missed", "name" => "call.ended", "callId" => missed,
+      "outcome" => "failed", "details" => { "text" => "", "inferred" => false }, "turns" => []
+    }))
+    assert_equal true, JSON.parse(pop_message(client))["ok"]
+    missed_status = Emcp::Servers::Voip::Client.new(@server).call_status(missed)
+    assert_equal "failed", missed_status["outcome"]
+    assert_equal false, missed_status["details"]["inferred"]
+    assert_equal [], missed_status["turns"]
+  end
+
   private
 
   def connect
