@@ -22,3 +22,18 @@ func TestNormalizeAndPremium(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDestinationAllowedStar(t *testing.T) {
+	if err := destinationAllowed([]string{" * "}, "+393355495324"); err != nil {
+		t.Fatal(err)
+	}
+	if err := destinationAllowed([]string{"*"}, "+14155550123"); err != nil {
+		t.Fatal(err)
+	}
+	if err := destinationAllowed([]string{"*"}, "+398921234567"); err == nil || err.Error() != "premium_blocked" {
+		t.Fatal(err)
+	}
+	if err := destinationAllowed([]string{"*"}, "3355495324"); err == nil || err.Error() != "invalid_number" {
+		t.Fatal(err)
+	}
+}

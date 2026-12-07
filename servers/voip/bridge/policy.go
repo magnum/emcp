@@ -7,7 +7,8 @@ import (
 )
 
 // Destination rules mirrored by servers/voip/policy.rb. An empty allowlist is
-// nobody. Premium and Italian service codes are refused even when listed.
+// nobody and a "*" entry means any destination. Premium and Italian service
+// codes are refused even when listed or when "*" is set.
 func normalizeE164(value string) string {
 	var b strings.Builder
 	for _, r := range strings.TrimSpace(value) {
@@ -59,6 +60,9 @@ func destinationAllowed(allowlist []string, number string) error {
 		return errors.New("premium_blocked")
 	}
 	for _, item := range allowlist {
+		if strings.TrimSpace(item) == "*" {
+			return nil
+		}
 		if normalizeE164(item) == e164 {
 			return nil
 		}

@@ -109,7 +109,7 @@ module Emcp
             secret("voip_grokbot_webhook_auth", "Chiave del webhook", "Incolla solo la chiave. Non scrivere Authorization: e non scrivere Bearer: li aggiunge emcp. Vuoto = non cambiare.", "VOIP_GROKBOT_WEBHOOK_AUTH"),
             secret("voip_callback_token", "Token di callback", "Almeno 32 caratteri. Lo stesso valore va nella scheda segreto della routine. Vuoto = non cambiare.", "VOIP_CALLBACK_TOKEN"),
             field("voip_caller_allowlist", "Chiamanti ammessi", "text", "E.164 separati da virgola. Vuoto = nessuno.", "VOIP_CALLER_ALLOWLIST"),
-            field("voip_dest_allowlist", "Destinazioni chiamabili", "text", "E.164 separati da virgola. Vuoto = nessuno. Non usare *.", "VOIP_DEST_ALLOWLIST"),
+            field("voip_dest_allowlist", "Destinazioni chiamabili", "text", "E.164 separati da virgola. Vuoto = nessuno. * = qualunque numero valido (i numeri a sovrapprezzo restano bloccati). Ricorda di aggiornare anche il bridge.", "VOIP_DEST_ALLOWLIST"),
             secret("voip_inbound_pin", "PIN DTMF", "Cifre, per i chiamanti fuori allowlist. Vuoto = nessun PIN e non cambiare se già salvato.", "VOIP_INBOUND_PIN"),
             field("voip_hours", "Orari", "text", "Per esempio mon-fri 08:00-20:00; sat 09:00-13:00. Fuso Europe/Rome.", "VOIP_HOURS"),
             number_field("voip_max_call_seconds", "Durata massima (secondi)", "Da 30 a 900. Default 600.", "VOIP_MAX_CALL_SECONDS"),

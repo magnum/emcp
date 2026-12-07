@@ -3,7 +3,9 @@
 module Emcp
   module Servers
     module Voip
-      # Who may be called, and how often. An empty allowlist is nobody.
+      # Who may be called, and how often. An empty allowlist is nobody and a
+      # lone "*" entry means any destination. Numbers still have to be valid
+      # E.164 and the premium block below always applies.
       # Premium and short Italian service codes are refused even if listed.
       # The same rules live in the bridge so a cached policy still holds when
       # the NAS is down. Keep the two copies aligned.
@@ -36,7 +38,7 @@ module Emcp
           e164 = self.class.normalize(number)
           raise Client::Error, "Il numero deve essere in formato E.164" if e164.nil?
           raise Client::Error, "Numero a sovrapprezzo non chiamabile" if self.class.premium?(e164)
-          raise Client::Error, "Destinazione fuori allowlist" unless destinations.include?(e164)
+          raise Client::Error, "Destinazione fuori allowlist" unless destination_allowed?(e164)
           raise Client::Error, "C'è già una chiamata in corso" if active_calls >= @server.max_concurrent
 
           e164
@@ -81,6 +83,14 @@ module Emcp
         end
 
         private
+
+        def destination_allowed?(e164)
+          any_destination? || destinations.include?(e164)
+        end
+
+        def any_destination?
+          @server.dest_allowlist.any? { |item| item.strip == "*" }
+        end
 
         def destinations
           @server.dest_allowlist.filter_map { |item| self.class.normalize(item) }

@@ -37,6 +37,23 @@ class VoipPolicyTest < ActiveSupport::TestCase
     assert_equal "Il numero deve essere in formato E.164", error.message
   end
 
+  test "a star in the allowlist lets any valid number through but not premium or garbage" do
+    @server.persist_credentials!("VOIP_DEST_ALLOWLIST" => " * ")
+    star = Emcp::Servers::Voip::Policy.new(@server)
+
+    assert_equal "+390000000001", star.check_outbound!("+39 000 000 0001", active_calls: 0)
+    assert_equal "+14155550123", star.check_outbound!("+1 415 555 0123", active_calls: 0)
+
+    error = assert_raises(Emcp::Servers::Voip::Client::Error) { star.check_outbound!("+398921234567", active_calls: 0) }
+    assert_equal "Numero a sovrapprezzo non chiamabile", error.message
+    error = assert_raises(Emcp::Servers::Voip::Client::Error) { star.check_outbound!("*", active_calls: 0) }
+    assert_equal "Il numero deve essere in formato E.164", error.message
+    error = assert_raises(Emcp::Servers::Voip::Client::Error) { star.check_outbound!("3355495324", active_calls: 0) }
+    assert_equal "Il numero deve essere in formato E.164", error.message
+    error = assert_raises(Emcp::Servers::Voip::Client::Error) { star.check_outbound!("+390000000001", active_calls: 1) }
+    assert_equal "C'è già una chiamata in corso", error.message
+  end
+
   test "an empty allowlist and a live call stop the dial" do
     error = assert_raises(Emcp::Servers::Voip::Client::Error) { @policy.check_outbound!("+390000000000", active_calls: 1) }
     assert_equal "C'è già una chiamata in corso", error.message
