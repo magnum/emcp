@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # One chain per context. The first run starts immediately; each finish
-# enqueues the next run after EMCP_STATUS_INTERVAL seconds (default 1800).
+# enqueues the next run after emcp.check_status.interval seconds.
 class CheckStatusJob < ApplicationJob
   queue_as :default
 
@@ -32,10 +32,6 @@ class CheckStatusJob < ApplicationJob
     enqueue_safely(context_id, wait: Emcp.status_interval)
   end
 
-  def self.clear_signature!(context_id)
-    Rails.cache.delete(signature_key(context_id))
-  end
-
   def self.pending?(context_id, except_job_id: nil)
     if queue_adapter.is_a?(ActiveJob::QueueAdapters::TestAdapter)
       queue_adapter.enqueued_jobs.any? do |job|
@@ -50,10 +46,6 @@ class CheckStatusJob < ApplicationJob
     else
       false
     end
-  end
-
-  def self.signature_key(context_id)
-    "emcp/context_status/#{context_id}"
   end
 
   def self.argument_context_id(arguments)
@@ -72,17 +64,12 @@ class CheckStatusJob < ApplicationJob
     context.record_service_probe!
     failures = rows.reject { |row| row[:connected] }
     healthy = rows.select { |row| row[:connected] }
-    key = self.class.signature_key(context.id)
-    if failures.empty?
-      Rails.cache.delete(key)
-      return
-    end
-
-    signature = failures.map { |row| row[:id] }.sort.join(",")
-    return if Rails.cache.read(key) == signature
+    clear_not_auth_detections!(healthy)
+    due = failures.select { |row| not_auth_due?(row[:membership]) }
+    return if due.empty?
 
     ContextStatusMailer.unauthenticated(context, failures, healthy).deliver_now
-    Rails.cache.write(key, signature, expires_in: 7.days)
+    remember_not_auth_detections!(due)
   rescue StandardError => e
     Rails.logger.error("[check_status] context #{context.id}: #{e.class}: #{e.message}")
   end
@@ -97,6 +84,28 @@ class CheckStatusJob < ApplicationJob
       paused: !membership.active?,
       error: failure && failure[:error],
       connected: failure.nil?,
+      membership: membership
     }
+  end
+
+  def not_auth_due?(membership)
+    detected_at = membership.not_auth_detected_at
+    return true if detected_at.nil?
+
+    detected_at <= Time.current - Emcp.check_status_threshold
+  end
+
+  def clear_not_auth_detections!(rows)
+    rows.each do |row|
+      membership = row[:membership]
+      next if membership.not_auth_detected_at.nil?
+
+      membership.update!(not_auth_detected_at: nil)
+    end
+  end
+
+  def remember_not_auth_detections!(rows)
+    detected_at = Time.current
+    rows.each { |row| row[:membership].update!(not_auth_detected_at: detected_at) }
   end
 end

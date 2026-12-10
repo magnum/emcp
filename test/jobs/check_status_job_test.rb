@@ -5,6 +5,7 @@ require "test_helper"
 class CheckStatusJobTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
   include ActionMailer::TestHelper
+  include ActiveSupport::Testing::TimeHelpers
 
   setup do
     @user = users(:one)
@@ -55,20 +56,107 @@ class CheckStatusJobTest < ActiveSupport::TestCase
     assert_equal true, @hey.service_info["connected"]
   end
 
-  test "does not repeat the email while the same servers stay unauthenticated" do
+  test "does not repeat the email for the same server before the threshold" do
     stub_hey(authenticated: false, error: "session rejected")
     stub_home(authenticated: true)
-    original_cache = Rails.cache
-    Rails.cache = ActiveSupport::Cache::MemoryStore.new
 
     assert_emails 1 do
       CheckStatusJob.perform_now(@context.id)
     end
+    detected_at = membership_for(@hey).not_auth_detected_at
+    assert_not_nil detected_at
+
     assert_no_emails do
       CheckStatusJob.perform_now(@context.id)
     end
+    assert_equal detected_at, membership_for(@hey).not_auth_detected_at
+
+    travel Emcp.check_status_threshold + 1.second do
+      assert_emails 1 do
+        CheckStatusJob.perform_now(@context.id)
+      end
+    end
+    assert_operator membership_for(@hey).not_auth_detected_at, :>, detected_at
+  end
+
+  test "a newly unauthenticated server sends at once and the mail lists every current failure" do
+    extra = mcp_server_for("toggltrack")
+    @context.context_memberships.create!(mcp_server: extra)
+    extra_original = Emcp::Servers::TogglTrack::Server.instance_method(:emcp_service_info)
+    stub_hey(authenticated: false, error: "session rejected")
+    stub_home(authenticated: true)
+    stub_service(Emcp::Servers::TogglTrack::Server, authenticated: true)
+
+    assert_emails 1 do
+      CheckStatusJob.perform_now(@context.id)
+    end
+
+    stub_service(Emcp::Servers::TogglTrack::Server, authenticated: false, error: "token rejected")
+
+    assert_emails 1 do
+      CheckStatusJob.perform_now(@context.id)
+    end
+
+    not_auth, authenticated = mail_sections(ActionMailer::Base.deliveries.last)
+    assert_includes not_auth, @hey.name
+    assert_includes not_auth, extra.name
+    assert_not_includes not_auth, @home.name
+    assert_includes authenticated, @home.name
   ensure
-    Rails.cache = original_cache
+    Emcp::Servers::TogglTrack::Server.define_method(:emcp_service_info, extra_original) if extra_original
+  end
+
+  test "after the threshold a still unauthenticated server is notified and a recovered one is authenticated" do
+    extra = mcp_server_for("toggltrack")
+    @context.context_memberships.create!(mcp_server: extra)
+    extra_original = Emcp::Servers::TogglTrack::Server.instance_method(:emcp_service_info)
+    stub_hey(authenticated: false, error: "session rejected")
+    stub_home(authenticated: true)
+    stub_service(Emcp::Servers::TogglTrack::Server, authenticated: false, error: "token rejected")
+
+    assert_emails 1 do
+      CheckStatusJob.perform_now(@context.id)
+    end
+
+    stub_hey(authenticated: true)
+    assert_no_emails do
+      CheckStatusJob.perform_now(@context.id)
+    end
+    assert_nil membership_for(@hey).not_auth_detected_at
+
+    travel Emcp.check_status_threshold + 1.second do
+      assert_emails 1 do
+        CheckStatusJob.perform_now(@context.id)
+      end
+    end
+
+    not_auth, authenticated = mail_sections(ActionMailer::Base.deliveries.last)
+    assert_includes not_auth, extra.name
+    assert_not_includes not_auth, @hey.name
+    assert_includes authenticated, @hey.name
+    assert_includes authenticated, @home.name
+    assert_not_includes authenticated, extra.name
+  ensure
+    Emcp::Servers::TogglTrack::Server.define_method(:emcp_service_info, extra_original) if extra_original
+  end
+
+  test "a server that recovers and fails again is notified immediately" do
+    stub_hey(authenticated: false, error: "session rejected")
+    stub_home(authenticated: true)
+
+    assert_emails 1 do
+      CheckStatusJob.perform_now(@context.id)
+    end
+
+    stub_hey(authenticated: true)
+    assert_no_emails do
+      CheckStatusJob.perform_now(@context.id)
+    end
+
+    stub_hey(authenticated: false, error: "session rejected")
+    assert_emails 1 do
+      CheckStatusJob.perform_now(@context.id)
+    end
   end
 
   test "schedules the next check after the interval" do
@@ -93,20 +181,14 @@ class CheckStatusJobTest < ActiveSupport::TestCase
     assert_equal 1, matches.size
   end
 
-  test "status interval defaults to 1800 seconds" do
-    previous = ENV["EMCP_STATUS_INTERVAL"]
-    ENV["EMCP_STATUS_INTERVAL"] = "1800"
+  test "check status settings come from config/settings.yml" do
+    assert_equal 1800, Settings.emcp.check_status.interval
+    assert_equal 86_400, Settings.emcp.check_status.threshold_per_server
     assert_equal 1800, Emcp.status_interval
-    ENV["EMCP_STATUS_INTERVAL"] = "30"
-    assert_equal 30, Emcp.status_interval
-    ENV["EMCP_STATUS_INTERVAL"] = "nope"
-    assert_equal 1800, Emcp.status_interval
-  ensure
-    if previous.nil?
-      ENV.delete("EMCP_STATUS_INTERVAL")
-    else
-      ENV["EMCP_STATUS_INTERVAL"] = previous
-    end
+    assert_equal 86_400, Emcp.check_status_threshold
+    assert_equal 1800, with_check_status_setting("nope") { Emcp.status_interval }
+    assert_equal 86_400, with_check_status_setting("nope") { Emcp.check_status_threshold }
+    assert_equal 1800, with_check_status_setting(0) { Emcp.status_interval }
   end
 
   private
@@ -123,5 +205,22 @@ class CheckStatusJobTest < ActiveSupport::TestCase
     payload = { authenticated: authenticated }
     payload[:error] = error if error
     server_class.define_method(:emcp_service_info) { payload }
+  end
+
+  def with_check_status_setting(value)
+    original = Emcp.method(:check_status_setting)
+    Emcp.define_singleton_method(:check_status_setting) { |_key| value }
+    yield
+  ensure
+    Emcp.define_singleton_method(:check_status_setting, original) if original
+  end
+
+  def membership_for(server)
+    @context.context_memberships.find_by!(mcp_server: server).reload
+  end
+
+  def mail_sections(mail)
+    text = mail.text_part ? mail.text_part.body.decoded : mail.body.decoded
+    text.split("Authenticated:", 2)
   end
 end

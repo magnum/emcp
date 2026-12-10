@@ -63,7 +63,6 @@ env:
   clear:
     APP_HOST: https://emcp.it
     EMCP_PUBLIC_URL: https://emcp.it
-    EMCP_STATUS_INTERVAL: 30
     SMTP_FROM: service@emcp.it
 
     # Architecture A: Solid Queue runs only in emcp-worker. Must be the strings

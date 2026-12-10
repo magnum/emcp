@@ -41,12 +41,14 @@ module Emcp
     ENV.fetch("EMCP_PUBLIC_URL") { ENV.fetch("APP_HOST", "http://localhost:3000") }.to_s.sub(%r{/\z}, "")
   end
 
-  # Seconds between context authentication checks. EMCP_STATUS_INTERVAL, default 30 minutes.
+  # Seconds between context authentication checks. emcp.check_status.interval, default 30 minutes.
   def status_interval
-    seconds = Integer(ENV.fetch("EMCP_STATUS_INTERVAL", "1800"))
-    seconds.positive? ? seconds : 1800
-  rescue ArgumentError, TypeError
-    1800
+    positive_seconds(check_status_setting(:interval), 1800)
+  end
+
+  # Seconds before the same server can trigger another not-auth email.
+  def check_status_threshold
+    positive_seconds(check_status_setting(:threshold_per_server), 86_400)
   end
 
   RELEASE_TAG_PATTERN = /\Av\d+\.\d+(?:\.\d+)?\z/
@@ -155,6 +157,17 @@ module Emcp
 
   def positive_setting?(value)
     !value.nil? && value.to_s.strip != "" && value.to_i.positive?
+  end
+
+  def positive_seconds(value, default)
+    seconds = Integer(value)
+    seconds.positive? ? seconds : default
+  rescue ArgumentError, TypeError
+    default
+  end
+
+  def check_status_setting(key)
+    try_setting(try_setting(Settings.try(:emcp), :check_status), key)
   end
 
   def server_setting(code, key, default = nil)

@@ -1,6 +1,13 @@
 app:
   name: "eMCP"
 
+emcp:
+  check_status:
+    # Seconds between context authentication checks.
+    interval: 1800
+    # Seconds before the same server can trigger another not-auth email.
+    threshold_per_server: 86400
+
 logs:
   retain_days: 30
   directory: log

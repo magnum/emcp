@@ -48,7 +48,6 @@ class McpServer < ApplicationRecord
   after_initialize :prepare_runtime
   after_find :prepare_runtime
   after_create_commit :ensure_status_check, if: :context?
-  after_destroy_commit :clear_status_signature, if: :context?
 
   aasm column: :service_state do
     state :created, initial: true
@@ -403,10 +402,6 @@ class McpServer < ApplicationRecord
 
   def ensure_status_check
     CheckStatusJob.ensure_running!(self)
-  end
-
-  def clear_status_signature
-    CheckStatusJob.clear_signature!(id)
   end
 
   def apply_type_defaults
