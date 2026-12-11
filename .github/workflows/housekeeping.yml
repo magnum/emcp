@@ -1,0 +1,110 @@
+name: Housekeeping bot
+
+on:
+  schedule:
+    # Monday 07:00 UTC (08:00 in Italy, winter time).
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: bot-housekeeping
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+  actions: read
+
+jobs:
+  housekeeping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Skip when this bot already has an open pull request
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          count="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 50 --json headRefName \
+            --jq '[.[] | select(.headRefName | startswith("bot/housekeeping/"))] | length')"
+          if [ "$count" != "0" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "Open bot pull request exists. Skipping."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: ruby/setup-ruby@v1
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          bundler-cache: true
+
+      - name: Run the housekeeping bot
+        if: steps.gate.outputs.skip != 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Read and follow .github/prompts/housekeeping.md.
+            Ledger issue: https://github.com/${{ github.repository }}/issues/6
+            Base branch: ${{ github.ref_name }}
+          claude_args: >-
+            --max-turns 20
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(bin/rubocop *),Bash(bin/rails test *),Bash(git *),Bash(gh pr *),Bash(gh issue view*),Bash(gh issue comment*),Bash(gh issue edit*)"
+
+      - name: Re-check the pull request
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pr="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 50 --json number,headRefName,isDraft \
+            --jq '[.[] | select(.headRefName | startswith("bot/housekeeping/"))] | .[0] // empty')"
+          if [ -z "$pr" ]; then
+            echo "No bot pull request. Nothing to do."
+            exit 0
+          fi
+          number="$(echo "$pr" | jq -r .number)"
+          draft="$(echo "$pr" | jq -r .isDraft)"
+          if [ "$draft" != "true" ]; then
+            echo "Pull request #$number is not a draft."
+            exit 1
+          fi
+          gh pr checkout "$number"
+          git fetch origin main
+          mapfile -t files < <(git diff --name-only origin/main...HEAD)
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "Expected one changed file, got: ${files[*]:-none}"
+            exit 1
+          fi
+          file="${files[0]}"
+          case "$file" in
+            README.md)
+              count="$(grep -c 'EMCP_MAX_RESPONSE_BYTES' README.md)"
+              if [ "$count" != "1" ]; then
+                echo "README lists EMCP_MAX_RESPONSE_BYTES $count times."
+                exit 1
+              fi
+              if git diff origin/main...HEAD -- README.md | grep -E '^\+' | grep -v '^+++'; then
+                echo "README diff adds lines. Only the duplicate rows may be removed."
+                exit 1
+              fi
+              ;;
+            app/controllers/concerns/authenticable.rb)
+              bin/rubocop --only Style/RedundantReturn app/controllers/concerns/authenticable.rb
+              ;;
+            test/models/context_membership_test.rb)
+              bin/rails test test/models/context_membership_test.rb
+              ;;
+            *)
+              echo "Changed file is outside the allowed paths: $file"
+              exit 1
+              ;;
+          esac
