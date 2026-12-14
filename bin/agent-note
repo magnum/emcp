@@ -1,0 +1,17 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "json"
+require "optparse"
+require_relative "../lib/agent_note"
+
+options = { file: nil, title: nil }
+OptionParser.new do |parser|
+  parser.banner = "Usage: bin/agent-note --title TITLE [--file DRAFT]"
+  parser.on("--title TITLE", "Discussion title") { |value| options[:title] = value }
+  parser.on("--file PATH", "Draft file. Defaults to stdin.") { |value| options[:file] = value }
+end.parse!
+
+body = options[:file] ? File.read(options[:file]) : $stdin.read
+url = AgentNote.post(title: options[:title], body: body, login: -> { `gh api user --jq .login`.strip })
+puts url
