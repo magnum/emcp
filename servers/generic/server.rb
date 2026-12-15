@@ -37,10 +37,10 @@ module Emcp
                          "remote answers 401 and advertises OAuth metadata (for example Forecaster).",
             steps: [
               "Paste the remote MCP URL (include the MCP path, for example https://mcp.forecaster.biz/mcp).",
-              "Choose Token / API key or MCP OAuth, then Save credentials.",
-              "For a token: choose header or query, paste the token, save again if needed.",
-              "For OAuth: after the URL is saved, click Connect with OAuth. EmCP discovers the " \
-                "authorization server, registers a client when needed, and stores the access token.",
+              "Choose Token / API key or MCP OAuth.",
+              "For a token: choose header or query, paste the token, then Save credentials.",
+              "For OAuth: set Authentication to MCP OAuth, then Connect with OAuth on the same form. " \
+                "EmCP uses the URL you typed, discovers the authorization server, and stores the access token.",
               "Use Refresh tools after the remote catalog changes. Turn on Allow write to forward tools.",
             ],
             note: "Tokens are stored with this instance. OAuth also keeps a refresh token when the " \

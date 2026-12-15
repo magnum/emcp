@@ -49,14 +49,24 @@ class McpServers::AuthControllerTest < ActionDispatch::IntegrationTest
     assert_match(/Tools refreshed \(0\)/, flash[:notice])
   end
 
-  test "generic auth page offers Connect with OAuth" do
+  test "generic auth page offers Connect with OAuth after Save credentials" do
     server = mcp_server_for("generic")
     McpServerType.where(code: "generic").update_all(oauth_token_retrieval: true)
 
     get auth_mcp_server_path(server)
 
     assert_response :success
-    assert_select "input[type=submit][value='Connect with OAuth']"
-    assert_match(/Refresh tools/, response.body)
+    body = response.body
+    save_at = body.index("Save credentials")
+    oauth_at = body.index("Connect with OAuth")
+    refresh_at = body.index("Refresh tools")
+
+    assert save_at, "expected Save credentials"
+    assert oauth_at, "expected Connect with OAuth"
+    assert refresh_at, "expected Refresh tools"
+    assert_operator save_at, :<, oauth_at, "Save credentials should appear before Connect with OAuth"
+    assert_operator oauth_at, :<, refresh_at, "Connect with OAuth should appear before Refresh tools"
+    assert_select "input[type=submit][value='Connect with OAuth'][formaction=?]",
+                  provider_oauth_mcp_server_path(server)
   end
 end

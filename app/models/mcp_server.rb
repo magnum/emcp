@@ -281,6 +281,18 @@ class McpServer < ApplicationRecord
     auth_fields.reject { |field| field[:oauth_app] }
   end
 
+  # Fields posted with "Connect with OAuth": provider app credentials plus any
+  # setup values marked oauth_prepare (for example a Generic MCP URL).
+  def provider_oauth_form_fields
+    seen = {}
+    (oauth_app_auth_fields + auth_fields.select { |field| field[:oauth_prepare] }).select do |field|
+      name = field[:name].to_s
+      next false if name.empty? || seen[name]
+
+      seen[name] = true
+    end
+  end
+
   # Persist provider app credentials from the auth form before starting OAuth.
   # Non-empty form values win over ENV / stored credentials; blank password fields keep existing.
   def prepare_provider_oauth!(_params) = nil
