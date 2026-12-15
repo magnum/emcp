@@ -52,6 +52,30 @@ class GenericServerTest < ActiveSupport::TestCase
     assert_empty @server.instance_variable_get(:@client).tools
   end
 
+  test "refresh_tools! reloads the remote catalog" do
+    @server.instance_variable_set(:@configured, true)
+    @server.instance_variable_set(:@tools_loaded_at, Time.now)
+    result = @server.refresh_tools!
+
+    assert_equal 1, result[:tools]
+    assert_equal [ "ping" ], result[:names]
+    assert_equal "ping", @server.tool_catalog.find { |tool| tool[:name] == "ping" }[:name]
+  end
+
+  test "oauth_token_retrieval is enabled for generic" do
+    assert_equal true, Emcp::Servers::Generic::Server.oauth_token_retrieval
+    assert_equal true, @server.oauth_token_retrieval?
+  end
+
+  test "service token refresh stays off for token mode" do
+    ENV["GENERIC_AUTH_TYPE"] = "token"
+    @server.service_token_refresh_in_minutes = 45
+
+    assert_equal false, @server.service_token_refresh_enabled?
+  ensure
+    ENV.delete("GENERIC_AUTH_TYPE")
+  end
+
   private
 
   def fake_client

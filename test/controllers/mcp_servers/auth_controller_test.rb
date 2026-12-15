@@ -39,4 +39,24 @@ class McpServers::AuthControllerTest < ActionDispatch::IntegrationTest
     assert_select "input[type=submit][value='Start pairing']"
     assert_select "[data-controller='whatsapp-pairing']"
   end
+
+  test "generic auth page can refresh tools" do
+    server = mcp_server_for("generic")
+
+    post auth_refresh_tools_mcp_server_path(server)
+
+    assert_redirected_to auth_mcp_server_path(server)
+    assert_match(/Tools refreshed \(0\)/, flash[:notice])
+  end
+
+  test "generic auth page offers Connect with OAuth" do
+    server = mcp_server_for("generic")
+    McpServerType.where(code: "generic").update_all(oauth_token_retrieval: true)
+
+    get auth_mcp_server_path(server)
+
+    assert_response :success
+    assert_select "input[type=submit][value='Connect with OAuth']"
+    assert_match(/Refresh tools/, response.body)
+  end
 end

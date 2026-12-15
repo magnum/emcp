@@ -45,6 +45,7 @@ Rails.application.routes.draw do
       post "auth/continue", to: "mcp_servers/auth#continue", as: :auth_continue
       match "auth/logout", to: "mcp_servers/auth#logout", via: %i[get post], as: :auth_logout
       post "auth/clear_service", to: "mcp_servers/auth#clear_service", as: :auth_clear_service
+      post "auth/refresh_tools", to: "mcp_servers/auth#refresh_tools", as: :auth_refresh_tools
       post "inbound_messages", to: "mcp_servers/whatsapp/inbound_messages#create", as: :inbound_messages
       post "basecamp_events/:token", to: "mcp_servers/basecamp/events#create", as: :basecamp_events
       post "voip_callback", to: "mcp_servers/voip/callbacks#create", as: :voip_callback

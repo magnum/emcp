@@ -60,6 +60,19 @@ module McpServers
       redirect_to auth_mcp_server_path(@server), alert: e.message
     end
 
+    def refresh_tools
+      unless @server.respond_to?(:refresh_tools!)
+        return redirect_to auth_mcp_server_path(@server), alert: "Refresh tools is not available for this integration"
+      end
+
+      result = @server.refresh_tools!
+      count = result.is_a?(Hash) ? result[:tools] || result["tools"] : nil
+      notice = count.nil? ? "Tools refreshed" : "Tools refreshed (#{count})"
+      redirect_to auth_mcp_server_path(@server), notice: notice
+    rescue StandardError => e
+      redirect_to auth_mcp_server_path(@server), alert: e.message
+    end
+
     private
 
     def load_server

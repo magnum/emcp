@@ -9,7 +9,7 @@ module Emcp
       class Client
         class Error < StandardError; end
 
-        AUTH_TYPES = %w[token].freeze
+        AUTH_TYPES = %w[token oauth].freeze
         TOKEN_LOCATIONS = %w[header query].freeze
 
         def initialize(session_factory: nil, url: nil, token: nil, auth_type: nil, token_in: nil, token_key: nil, timeout: nil)
@@ -109,9 +109,9 @@ module Emcp
         end
 
         def check_auth_type!
-          return if auth_type == "token"
+          return if AUTH_TYPES.include?(auth_type)
 
-          raise Error, "Authentication type must be token"
+          raise Error, "Authentication type must be token or oauth"
         end
 
         def header_value(key, token)
@@ -138,6 +138,8 @@ module Emcp
         end
 
         def token_in
+          return "header" if auth_type == "oauth"
+
           value = raw(@token_in, "GENERIC_TOKEN_IN").downcase
           value = "header" if value.blank?
           raise Error, "Token location must be header or query" unless TOKEN_LOCATIONS.include?(value)
@@ -146,6 +148,8 @@ module Emcp
         end
 
         def token_key
+          return "Authorization" if auth_type == "oauth"
+
           value = raw(@token_key, "GENERIC_TOKEN_KEY")
           value = token_in == "query" ? "api_key" : "Authorization" if value.blank?
           unless value.match?(/\A[A-Za-z0-9_.-]{1,64}\z/)

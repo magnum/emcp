@@ -20,6 +20,14 @@ class GenericClientTest < ActiveSupport::TestCase
     assert_equal "Bearer #{TOKEN}", options[:headers]["Authorization"]
   end
 
+  test "oauth auth always sends Authorization Bearer" do
+    options = capture(auth_type: "oauth", token_in: "query", token_key: "api_key")
+
+    assert_equal "https://wrks.it/mcp", options[:url]
+    assert_equal "Bearer #{TOKEN}", options[:headers]["Authorization"]
+    assert_nil options[:headers]["api_key"]
+  end
+
   test "a token that already includes Bearer is not wrapped again" do
     options = capture(token_in: "header", token: "Bearer #{TOKEN}")
 
@@ -68,11 +76,12 @@ class GenericClientTest < ActiveSupport::TestCase
 
   private
 
-  def capture(url: "https://wrks.it/mcp", token: TOKEN, token_in: "header", token_key: nil)
+  def capture(url: "https://wrks.it/mcp", token: TOKEN, token_in: "header", token_key: nil, auth_type: "token")
     seen = nil
     client = Emcp::Servers::Generic::Client.new(
       url: url,
       token: token,
+      auth_type: auth_type,
       token_in: token_in,
       token_key: token_key,
       session_factory: lambda { |options|
