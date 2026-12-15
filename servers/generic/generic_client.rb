@@ -8,11 +8,34 @@ module Emcp
     module Generic
       class Client
         class Error < StandardError; end
+        class Unauthorized < Error; end
+        class ReauthRequired < Error; end
 
         AUTH_TYPES = %w[token oauth].freeze
         TOKEN_LOCATIONS = %w[header query].freeze
+        UNAUTHORIZED_PATTERN = /
+          \bunauthorized\b |
+          \bunauthenticated\b |
+          \bauthentication\s+(?:failed|required)\b |
+          \binvalid[_\s-]?token\b |
+          \bexpired\b.*\btoken\b |
+          \btoken\b.*\bexpired\b |
+          \b401\b |
+          www-authenticate
+        /ix
 
-        def initialize(session_factory: nil, url: nil, token: nil, auth_type: nil, token_in: nil, token_key: nil, timeout: nil)
+        def initialize(
+          session_factory: nil,
+          url: nil,
+          token: nil,
+          auth_type: nil,
+          token_in: nil,
+          token_key: nil,
+          timeout: nil,
+          on_token_refresh: nil,
+          token_expiring: nil,
+          refresh_margin_seconds: nil
+        )
           @session_factory = session_factory
           @url = url
           @token = token
@@ -20,6 +43,10 @@ module Emcp
           @token_in = token_in
           @token_key = token_key
           @timeout = timeout
+          @on_token_refresh = on_token_refresh
+          @token_expiring = token_expiring
+          @refresh_margin_seconds = refresh_margin_seconds
+          @refresh_mutex = Mutex.new
         end
 
         def status
@@ -49,21 +76,67 @@ module Emcp
           end
         end
 
+        def refresh_access_token!(force: false)
+          return false unless oauth?
+
+          before = secret
+          @refresh_mutex.synchronize do
+            if secret.present? && secret != before
+              return true
+            end
+            return true if !force && !token_needs_refresh? && secret.present?
+
+            perform_refresh_locked
+          end
+        end
+
+        def ensure_fresh_access_token!
+          return false unless oauth?
+          return false unless token_needs_refresh?
+
+          refresh_access_token!(force: false)
+        rescue Oauth::TransientError
+          false
+        end
+
         private
 
         def ready?
           endpoint.present? && secret.present?
         end
 
+        def oauth?
+          auth_type == "oauth"
+        end
+
         def with_session
-          session = open_session
-          yield session
-        rescue Error
-          raise
-        rescue StandardError => e
-          raise Error, redact(e.message)
-        ensure
-          close_session(session)
+          ensure_fresh_access_token!
+          session = nil
+          retried = false
+          begin
+            session = open_session
+            yield session
+          rescue ReauthRequired
+            raise
+          rescue StandardError => e
+            mapped = map_error(e)
+            if oauth? && !retried && unauthorized?(mapped)
+              begin
+                refreshed = refresh_access_token!(force: true)
+              rescue Oauth::TransientError => transient
+                raise Error, "OAuth token refresh temporarily unavailable: #{redact(transient.message)}"
+              end
+              if refreshed
+                retried = true
+                close_session(session)
+                session = nil
+                retry
+              end
+            end
+            raise mapped
+          ensure
+            close_session(session)
+          end
         end
 
         def open_session
@@ -93,6 +166,64 @@ module Emcp
             end
           end
           { url: uri.to_s, headers: headers }
+        end
+
+        def perform_refresh_locked
+          refresh = Emcp.sanitize_env_value(ENV["GENERIC_REFRESH_TOKEN"])
+          token_url = Emcp.sanitize_env_value(ENV["GENERIC_OAUTH_TOKEN_URL"])
+          client_id = Emcp.sanitize_env_value(ENV["GENERIC_OAUTH_CLIENT_ID"])
+          if refresh.empty?
+            raise ReauthRequired, "OAuth refresh token is missing — reconnect with OAuth"
+          end
+          if token_url.empty? || client_id.empty?
+            raise ReauthRequired, "OAuth token endpoint or client id is missing — reconnect with OAuth"
+          end
+
+          started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+          body = Oauth.refresh_access_token(
+            token_endpoint: token_url,
+            refresh_token: refresh,
+            client_id: client_id,
+            client_secret: Emcp.sanitize_env_value(ENV["GENERIC_OAUTH_CLIENT_SECRET"]).presence,
+            resource: Emcp.sanitize_env_value(ENV["GENERIC_OAUTH_RESOURCE"]).presence,
+            token_endpoint_auth_method: Emcp.sanitize_env_value(ENV["GENERIC_OAUTH_TOKEN_AUTH_METHOD"]).presence,
+            timeout: timeout_seconds,
+          )
+          access = Emcp.sanitize_env_value(body["access_token"])
+          raise Error, "OAuth refresh did not return an access_token" if access.empty?
+
+          next_refresh = Emcp.sanitize_env_value(body["refresh_token"]).presence || refresh
+          ENV["GENERIC_TOKEN"] = access
+          ENV["GENERIC_REFRESH_TOKEN"] = next_refresh
+          duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - started) * 1000).round
+          @on_token_refresh&.call(
+            access_token: access,
+            refresh_token: next_refresh,
+            body: body,
+            duration_ms: duration_ms,
+          )
+          true
+        rescue Oauth::InvalidGrant => e
+          raise ReauthRequired, "OAuth refresh rejected (invalid_grant) — reconnect with OAuth: #{redact(e.message)}"
+        rescue Oauth::TransientError
+          raise
+        rescue Oauth::Error => e
+          raise Error, "OAuth refresh failed: #{redact(e.message)}"
+        end
+
+        def token_needs_refresh?
+          return false unless @token_expiring
+
+          margin = refresh_margin_seconds
+          @token_expiring.call(margin) == true
+        rescue StandardError
+          false
+        end
+
+        def refresh_margin_seconds
+          value = @refresh_margin_seconds
+          value = Integer(ENV.fetch("GENERIC_TOKEN_REFRESH_MARGIN_SECONDS", "60"), exception: false) if value.nil?
+          value.to_i.positive? ? value.to_i : 60
         end
 
         def parsed_endpoint
@@ -198,14 +329,45 @@ module Emcp
           elsif session.respond_to?(:transport) && session.transport.respond_to?(:close)
             session.transport.close
           end
+        rescue StandardError
+          nil
+        end
+
+        def map_error(error)
+          return error if error.is_a?(Error)
+
+          message = redact(error.message)
+          if unauthorized_message?(message) || unauthorized_status?(error)
+            Unauthorized.new(message)
+          else
+            Error.new(message)
+          end
+        end
+
+        def unauthorized?(error)
+          error.is_a?(Unauthorized) || unauthorized_message?(error.message)
+        end
+
+        def unauthorized_message?(message)
+          message.to_s.match?(UNAUTHORIZED_PATTERN)
+        end
+
+        def unauthorized_status?(error)
+          status = error.respond_to?(:response) ? error.response&.status : nil
+          status = error.response_status if status.nil? && error.respond_to?(:response_status)
+          status.to_i == 401
+        rescue StandardError
+          false
         end
 
         def redact(message)
           text = message.to_s
-          token = secret
-          return text if token.blank?
+          [ secret, Emcp.sanitize_env_value(ENV["GENERIC_REFRESH_TOKEN"]) ].each do |token|
+            next if token.blank?
 
-          text.gsub(token, "[redacted]").gsub(CGI.escape(token), "[redacted]")
+            text = text.gsub(token, "[redacted]").gsub(CGI.escape(token), "[redacted]")
+          end
+          text
         end
 
         def timeout_seconds

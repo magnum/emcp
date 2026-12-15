@@ -10,11 +10,12 @@ module Emcp
         server_id "generic"
         display_name "Generic"
         description "Proxy any remote MCP server into a context, with a token or MCP OAuth."
-        version "0.2.0"
+        version "0.3.0"
         ord(-1)
         oauth_token_retrieval true
 
         TOOL_CACHE_TTL = 60
+        DEFAULT_REFRESH_MARGIN_SECONDS = 60
 
         def self.default_service_token_refresh_in_minutes = 45
 
@@ -43,8 +44,8 @@ module Emcp
               "Use Refresh tools after the remote catalog changes. Turn on Allow write to forward tools.",
             ],
             note: "Tokens are stored with this instance. OAuth also keeps a refresh token when the " \
-                  "provider issues one. Authorization uses Bearer for OAuth; token mode can use a " \
-                  "custom header or query parameter.",
+                  "provider issues one, and renews the access token before it expires or after a 401. " \
+                  "Authorization uses Bearer for OAuth; token mode can use a custom header or query parameter.",
           }
         end
 
@@ -119,8 +120,15 @@ module Emcp
 
         def fetch_auth_status
           load_credentials!
+          if oauth_mode? && oauth_reauth_required?
+            return oauth_status_detail(
+              authenticated: false,
+              error: oauth_reauth_message,
+            )
+          end
+
           status = @client.status
-          {
+          oauth_status_detail(
             authenticated: true,
             url: public_endpoint,
             auth_type: auth_mode,
@@ -129,14 +137,17 @@ module Emcp
             oauth_resource: stored("GENERIC_OAUTH_RESOURCE").presence,
             tools: status["tools"],
             server: status["server"],
-          }.compact
+          )
+        rescue Client::ReauthRequired => e
+          record_oauth_reauth_required!(e.message)
+          oauth_status_detail(authenticated: false, error: e.message)
         rescue StandardError => e
-          {
+          oauth_status_detail(
             authenticated: false,
             url: public_endpoint.presence,
             auth_type: auth_mode,
             error: e.message,
-          }.compact
+          )
         end
 
         def apply_credentials(params)
@@ -195,6 +206,7 @@ module Emcp
             "GENERIC_OAUTH_AUTHORIZATION_URL" => nil,
             "GENERIC_OAUTH_RESOURCE" => nil,
             "GENERIC_OAUTH_SCOPES" => nil,
+            "GENERIC_OAUTH_TOKEN_AUTH_METHOD" => nil,
           )
           replace_client!
         end
@@ -221,6 +233,7 @@ module Emcp
 
           client_id = stored("GENERIC_OAUTH_CLIENT_ID")
           client_secret = stored("GENERIC_OAUTH_CLIENT_SECRET").presence
+          auth_method = stored("GENERIC_OAUTH_TOKEN_AUTH_METHOD").presence
           if client_id.empty?
             raise "Remote authorization server has no registration_endpoint; paste a client id is not supported yet" if discovery["registration_endpoint"].blank?
 
@@ -231,9 +244,11 @@ module Emcp
             )
             client_id = registration["client_id"]
             client_secret = registration["client_secret"]
+            auth_method = registration["token_endpoint_auth_method"]
             persist_credentials!(
               "GENERIC_OAUTH_CLIENT_ID" => client_id,
               "GENERIC_OAUTH_CLIENT_SECRET" => client_secret,
+              "GENERIC_OAUTH_TOKEN_AUTH_METHOD" => auth_method,
             )
           end
 
@@ -245,7 +260,12 @@ module Emcp
             "GENERIC_OAUTH_AUTHORIZATION_URL" => discovery["authorization_endpoint"],
             "GENERIC_OAUTH_RESOURCE" => discovery["resource"],
             "GENERIC_OAUTH_SCOPES" => discovery["scopes"],
+            "GENERIC_OAUTH_TOKEN_AUTH_METHOD" => auth_method.presence || stored("GENERIC_OAUTH_TOKEN_AUTH_METHOD").presence || "none",
           )
+
+          unless discovery["scopes"].to_s.split.include?("offline_access")
+            Rails.logger.info("[#{activity_log_code}] oauth authorize scopes omit offline_access; refresh token may be unavailable")
+          end
 
           code_verifier = Oauth.pkce_verifier
           query = {
@@ -288,6 +308,7 @@ module Emcp
             client_id: client_id,
             client_secret: stored("GENERIC_OAUTH_CLIENT_SECRET").presence,
             resource: resource.presence,
+            token_endpoint_auth_method: stored("GENERIC_OAUTH_TOKEN_AUTH_METHOD").presence,
             timeout: timeout_seconds,
           )
           { status: 200, body: body }
@@ -302,8 +323,13 @@ module Emcp
             "GENERIC_TOKEN_IN" => "header",
             "GENERIC_TOKEN_KEY" => "Authorization",
           )
+          body = enrich_oauth_token_body(oauth_result_body(result))
+          unless Emcp.sanitize_env_value(body["refresh_token"]).present?
+            body["last_refresh_error"] = "Authorization server did not return a refresh_token; reconnect will be required when the access token expires"
+            Rails.logger.info("[#{activity_log_code}] oauth token response has no refresh_token")
+          end
           store_oauth_token_payload!(
-            oauth_result_body(result),
+            body,
             rejection_message: "The remote MCP server rejected the OAuth access token",
           )
         end
@@ -332,30 +358,19 @@ module Emcp
           load_credentials!
           return false unless oauth_mode?
 
-          refresh = stored(oauth_refresh_env)
-          token_url = stored("GENERIC_OAUTH_TOKEN_URL")
-          client_id = stored("GENERIC_OAUTH_CLIENT_ID")
-          return false if refresh.empty? || token_url.empty? || client_id.empty?
-
-          body = Oauth.refresh_access_token(
-            token_endpoint: token_url,
-            refresh_token: refresh,
-            client_id: client_id,
-            client_secret: stored("GENERIC_OAUTH_CLIENT_SECRET").presence,
-            resource: stored("GENERIC_OAUTH_RESOURCE").presence,
-            timeout: timeout_seconds,
-          )
-          access = Emcp.sanitize_env_value(body["access_token"])
-          raise "OAuth refresh did not return an access_token" if access.empty?
-
-          next_refresh = Emcp.sanitize_env_value(body["refresh_token"]).presence || refresh
-          persist_refreshed_oauth_token!(
-            access_token: access,
-            refresh_token: next_refresh,
-            body: body,
-          )
-          replace_client!
-          true
+          @client.refresh_access_token!(force: true)
+        rescue Client::ReauthRequired => e
+          record_oauth_reauth_required!(e.message)
+          Rails.logger.info("[#{activity_log_code}] oauth token refresh requires reauth")
+          false
+        rescue Oauth::TransientError => e
+          record_oauth_refresh_error!(e.message)
+          Rails.logger.info("[#{activity_log_code}] oauth token refresh transient failure")
+          false
+        rescue StandardError => e
+          record_oauth_refresh_error!(e.message)
+          Rails.logger.info("[#{activity_log_code}] oauth token refresh failed")
+          false
         end
 
         def service_token_refresh_enabled?
@@ -363,7 +378,11 @@ module Emcp
         end
 
         def replace_client!
-          @client = Client.new
+          @client = Client.new(
+            on_token_refresh: method(:persist_refreshed_token!),
+            token_expiring: method(:oauth_token_expiring?),
+            refresh_margin_seconds: refresh_margin_seconds,
+          )
           @configured = false
           @tools = []
           @mcp_protocol_server = nil
@@ -384,6 +403,7 @@ module Emcp
             GENERIC_OAUTH_AUTHORIZATION_URL
             GENERIC_OAUTH_RESOURCE
             GENERIC_OAUTH_SCOPES
+            GENERIC_OAUTH_TOKEN_AUTH_METHOD
           ]
         end
 
@@ -448,6 +468,109 @@ module Emcp
           else
             api_response(body)
           end
+        rescue Client::ReauthRequired => e
+          record_oauth_reauth_required!(e.message)
+          tool_error_response(e.message)
+        rescue Client::Error => e
+          tool_error_response(e.message)
+        end
+
+        def tool_error_response(message)
+          MCP::Tool::Response.new(
+            [ { type: "text", text: message.to_s } ],
+            error: true,
+          )
+        end
+
+        def persist_refreshed_token!(access_token:, refresh_token:, body:, duration_ms: nil)
+          enriched = enrich_oauth_token_body(
+            body,
+            last_refresh_at: Time.now.utc.iso8601,
+            clear_refresh_error: true,
+          )
+          persist_refreshed_oauth_token!(
+            access_token: access_token,
+            refresh_token: refresh_token,
+            body: enriched,
+          )
+          Rails.logger.info("[#{activity_log_code}] oauth token refresh ok duration_ms=#{duration_ms.to_i}")
+          schedule_service_token_refresh_job!
+          true
+        end
+
+        def enrich_oauth_token_body(body, last_refresh_at: nil, clear_refresh_error: false)
+          payload = body.to_h.transform_keys(&:to_s)
+          now = Time.now.utc
+          expires_in = payload["expires_in"].to_i
+          if expires_in.positive?
+            payload["expires_at"] = (now + expires_in).iso8601
+          end
+          payload["issued_at"] ||= now.iso8601
+          payload["token_endpoint"] ||= stored("GENERIC_OAUTH_TOKEN_URL").presence
+          payload["client_id"] ||= stored("GENERIC_OAUTH_CLIENT_ID").presence
+          payload["resource"] ||= stored("GENERIC_OAUTH_RESOURCE").presence
+          payload["scope"] ||= stored("GENERIC_OAUTH_SCOPES").presence
+          payload["last_refresh_at"] = last_refresh_at if last_refresh_at
+          if clear_refresh_error
+            payload.delete("last_refresh_error")
+            payload.delete("reauth_required")
+          end
+          payload.compact
+        end
+
+        def oauth_token_expiring?(margin_seconds)
+          expires_at = oauth_token_expires_at
+          return false unless expires_at
+
+          expires_at <= (Time.now.utc + margin_seconds.to_i)
+        end
+
+        def oauth_token_expires_at
+          raw = oauth_token_hash["expires_at"].presence
+          return unless raw
+
+          Time.iso8601(raw.to_s).utc
+        rescue ArgumentError, TypeError
+          nil
+        end
+
+        def oauth_reauth_required?
+          oauth_token_hash["reauth_required"] == true
+        end
+
+        def oauth_reauth_message
+          oauth_token_hash["last_refresh_error"].presence ||
+            "OAuth session requires a new login — reconnect with OAuth"
+        end
+
+        def record_oauth_reauth_required!(message)
+          payload = oauth_token_hash.merge(
+            "reauth_required" => true,
+            "last_refresh_error" => Emcp.sanitize_env_value(message).presence || "reconnect with OAuth",
+            "last_refresh_at" => Time.now.utc.iso8601,
+          )
+          persist_oauth_token_payload!(payload)
+          invalidate_auth_status!
+        end
+
+        def record_oauth_refresh_error!(message)
+          payload = oauth_token_hash.merge(
+            "last_refresh_error" => Emcp.sanitize_env_value(message).presence || "refresh failed",
+            "last_refresh_at" => Time.now.utc.iso8601,
+          )
+          persist_oauth_token_payload!(payload)
+        end
+
+        def oauth_status_detail(**fields)
+          detail = fields.compact
+          if oauth_mode?
+            detail[:token_expires_at] = oauth_token_expires_at&.iso8601
+            detail[:has_refresh_token] = stored(oauth_refresh_env).present?
+            detail[:last_refresh_at] = oauth_token_hash["last_refresh_at"]
+            detail[:last_refresh_error] = oauth_token_hash["last_refresh_error"]
+            detail[:reauth_required] = oauth_reauth_required? || nil
+          end
+          detail.compact
         end
 
         def assign_update(updates, key, value)
@@ -484,6 +607,11 @@ module Emcp
         def timeout_seconds
           value = Integer(ENV.fetch("GENERIC_TIMEOUT", "30"), exception: false)
           value.to_i.positive? ? value.to_i : 30
+        end
+
+        def refresh_margin_seconds
+          value = Integer(ENV.fetch("GENERIC_TOKEN_REFRESH_MARGIN_SECONDS", DEFAULT_REFRESH_MARGIN_SECONDS.to_s), exception: false)
+          value.to_i.positive? ? value.to_i : DEFAULT_REFRESH_MARGIN_SECONDS
         end
 
         def stringify_state(state_data)

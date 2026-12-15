@@ -13,9 +13,13 @@ module Emcp
       # MCP OAuth 2.1 helpers: protected-resource discovery, DCR, PKCE, token refresh.
       class Oauth
         class Error < StandardError; end
+        class InvalidGrant < Error; end
+        class TransientError < Error; end
 
         USER_AGENT = "EmCP"
         DEFAULT_SCOPES = "openid profile email offline_access"
+        OFFLINE_SCOPE = "offline_access"
+        AUTH_METHODS = %w[none client_secret_post client_secret_basic].freeze
 
         def self.discover(mcp_url, timeout: 30)
           new(timeout: timeout).discover(mcp_url)
@@ -95,11 +99,23 @@ module Emcp
           {
             "client_id" => client_id,
             "client_secret" => Emcp.sanitize_env_value(response["client_secret"]).presence,
-            "token_endpoint_auth_method" => Emcp.sanitize_env_value(response["token_endpoint_auth_method"]).presence || "none",
+            "token_endpoint_auth_method" => normalize_auth_method(
+              response["token_endpoint_auth_method"],
+              fallback: response["client_secret"].present? ? "client_secret_post" : "none",
+            ),
           }
         end
 
-        def exchange_code(token_endpoint:, redirect_uri:, code:, code_verifier:, client_id:, client_secret: nil, resource: nil)
+        def exchange_code(
+          token_endpoint:,
+          redirect_uri:,
+          code:,
+          code_verifier:,
+          client_id:,
+          client_secret: nil,
+          resource: nil,
+          token_endpoint_auth_method: nil
+        )
           form = {
             "grant_type" => "authorization_code",
             "code" => code.to_s,
@@ -108,19 +124,40 @@ module Emcp
             "client_id" => client_id.to_s,
           }
           form["resource"] = resource.to_s if resource.present?
-          form["client_secret"] = client_secret.to_s if client_secret.present?
-          request_json(:post, token_endpoint, form: form)
+          headers = {}
+          apply_client_auth!(
+            form,
+            headers,
+            auth_method: token_endpoint_auth_method,
+            client_id: client_id,
+            client_secret: client_secret,
+          )
+          request_json(:post, token_endpoint, form: form, headers: headers)
         end
 
-        def refresh_access_token(token_endpoint:, refresh_token:, client_id:, client_secret: nil, resource: nil)
+        def refresh_access_token(
+          token_endpoint:,
+          refresh_token:,
+          client_id:,
+          client_secret: nil,
+          resource: nil,
+          token_endpoint_auth_method: nil
+        )
           form = {
             "grant_type" => "refresh_token",
             "refresh_token" => refresh_token.to_s,
             "client_id" => client_id.to_s,
           }
           form["resource"] = resource.to_s if resource.present?
-          form["client_secret"] = client_secret.to_s if client_secret.present?
-          request_json(:post, token_endpoint, form: form)
+          headers = {}
+          apply_client_auth!(
+            form,
+            headers,
+            auth_method: token_endpoint_auth_method,
+            client_id: client_id,
+            client_secret: client_secret,
+          )
+          request_json(:post, token_endpoint, form: form, headers: headers)
         end
 
         def self.pkce_verifier
@@ -131,7 +168,38 @@ module Emcp
           Base64.urlsafe_encode64(Digest::SHA256.digest(verifier), padding: false)
         end
 
+        def self.normalize_auth_method(value, fallback: "none")
+          method = Emcp.sanitize_env_value(value).downcase
+          AUTH_METHODS.include?(method) ? method : Emcp.sanitize_env_value(fallback).downcase.presence || "none"
+        end
+
         private
+
+        def normalize_auth_method(value, fallback: "none")
+          self.class.normalize_auth_method(value, fallback: fallback)
+        end
+
+        def apply_client_auth!(form, headers, auth_method:, client_id:, client_secret:)
+          method = normalize_auth_method(
+            auth_method,
+            fallback: client_secret.present? ? "client_secret_post" : "none",
+          )
+          secret = Emcp.sanitize_env_value(client_secret)
+          case method
+          when "none"
+            form.delete("client_secret")
+          when "client_secret_post"
+            form["client_secret"] = secret if secret.present?
+          when "client_secret_basic"
+            form.delete("client_secret")
+            raise Error, "client_secret is required for client_secret_basic" if secret.empty?
+
+            credentials = Base64.strict_encode64("#{client_id}:#{secret}")
+            headers["Authorization"] = "Basic #{credentials}"
+          else
+            raise Error, "Unsupported token_endpoint_auth_method #{method}"
+          end
+        end
 
         def resource_metadata_url_from_challenge(endpoint)
           response = http_request(:get, endpoint, raise_on_error: false)
@@ -176,13 +244,22 @@ module Emcp
         end
 
         def scopes_from(resource_meta, as_meta)
+          as_supported = Array(as_meta["scopes_supported"]).map(&:to_s)
           from_resource = Array(resource_meta["scopes_supported"]).map(&:to_s).reject(&:empty?)
-          return from_resource.join(" ") if from_resource.any?
 
-          supported = Array(as_meta["scopes_supported"]).map(&:to_s)
-          chosen = DEFAULT_SCOPES.split.reject { |scope| supported.any? && !supported.include?(scope) }
-          chosen = supported & %w[openid profile email offline_access] if chosen.empty? && supported.any?
-          chosen = DEFAULT_SCOPES.split if chosen.empty?
+          chosen =
+            if from_resource.any?
+              from_resource.dup
+            else
+              picked = DEFAULT_SCOPES.split.reject { |scope| as_supported.any? && !as_supported.include?(scope) }
+              picked = as_supported & %w[openid profile email offline_access] if picked.empty? && as_supported.any?
+              picked = DEFAULT_SCOPES.split if picked.empty?
+              picked
+            end
+
+          if as_supported.include?(OFFLINE_SCOPE) || as_supported.empty?
+            chosen << OFFLINE_SCOPE unless chosen.include?(OFFLINE_SCOPE)
+          end
           chosen.join(" ")
         end
 
@@ -198,12 +275,12 @@ module Emcp
           request_json(:get, url)
         end
 
-        def request_json(method, url, json: nil, form: nil)
-          response = http_request(method, url, json: json, form: form, raise_on_error: true)
+        def request_json(method, url, json: nil, form: nil, headers: nil)
+          response = http_request(method, url, json: json, form: form, headers: headers, raise_on_error: true)
           parse_json_body(response.body)
         end
 
-        def http_request(method, url, json: nil, form: nil, raise_on_error:)
+        def http_request(method, url, json: nil, form: nil, headers: nil, raise_on_error:)
           uri = parse_http_url!(url)
           request = case method.to_sym
                     when :get then Net::HTTP::Get.new(uri)
@@ -212,6 +289,7 @@ module Emcp
           end
           request["User-Agent"] = USER_AGENT
           request["Accept"] = "application/json"
+          headers.each { |key, value| request[key] = value } if headers.is_a?(Hash)
           if json
             request["Content-Type"] = "application/json"
             request.body = JSON.generate(json)
@@ -229,14 +307,42 @@ module Emcp
           ) { |http| http.request(request) }
 
           if raise_on_error && !response.code.to_i.between?(200, 299)
-            detail = response.body.to_s[0, 300]
-            raise Error, "HTTP #{response.code} from #{uri}: #{detail}"
+            raise_http_error!(uri, response)
           end
           response
         rescue Error
           raise
+        rescue Timeout::Error, SocketError, Errno::ECONNREFUSED, Errno::ECONNRESET, Errno::EHOSTUNREACH, Errno::ENETUNREACH => e
+          raise TransientError, e.message
         rescue StandardError => e
           raise Error, e.message
+        end
+
+        def raise_http_error!(uri, response)
+          status = response.code.to_i
+          body = parse_error_body(response.body)
+          oauth_error = body["error"].to_s
+          description = body["error_description"].presence || body["error"].presence || response.body.to_s[0, 300]
+          message = "HTTP #{status} from #{uri}: #{description}"
+
+          if oauth_error == "invalid_grant" || status == 400 && oauth_error.present? && oauth_error.match?(/invalid_grant|invalid_token|expired/i)
+            raise InvalidGrant, message
+          end
+          if status >= 500 || status == 429
+            raise TransientError, message
+          end
+
+          raise Error, message
+        end
+
+        def parse_error_body(raw)
+          text = raw.to_s
+          return {} if text.strip.empty?
+
+          parsed = JSON.parse(text)
+          parsed.is_a?(Hash) ? parsed : {}
+        rescue JSON::ParserError
+          {}
         end
 
         def parse_json_body(raw)

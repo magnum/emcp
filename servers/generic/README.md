@@ -32,10 +32,21 @@ Save the MCP URL with Authentication set to MCP OAuth, then use **Connect with O
 
 1. Discovers protected-resource metadata (401 `WWW-Authenticate` or `/.well-known/oauth-protected-resource`)
 2. Loads the authorization server metadata
-3. Registers a public client when `registration_endpoint` is present (PKCE S256)
-4. Stores access and refresh tokens on the instance
+3. Registers a public client when `registration_endpoint` is present (PKCE S256), including the `refresh_token` grant
+4. Requests `offline_access` when the authorization server supports it
+5. Stores access token, refresh token, `expires_at`, client id, token endpoint, scope, and resource on the instance
 
-Expired access tokens are refreshed automatically when a refresh token and token endpoint are stored.
+Access tokens renew transparently:
+
+- **Proactive** — before each upstream request, if the token expires within the refresh margin (default 60 seconds)
+- **Reactive** — on upstream 401 / unauthorized initialize, refresh once and retry
+- **Background** — `service_token_refresh_in_minutes` (default 45) as a safety net
+
+Refresh uses `grant_type=refresh_token` with the same `resource` (RFC 8707) and client authentication method as registration. A rotated refresh token replaces the old one atomically. Concurrent refreshes single-flight per client instance.
+
+If the token endpoint returns `invalid_grant`, or no refresh token was ever issued, the instance is marked as needing a new OAuth login. Transient token-endpoint failures (network, 5xx) keep the stored tokens and do not flip the instance to unauthenticated.
+
+`emcp_service_info` includes `token_expires_at`, `has_refresh_token`, `last_refresh_at`, and `last_refresh_error`.
 
 ### Tools
 
@@ -59,6 +70,8 @@ Remote tools are marked as writes. They stay disabled until **Allow write** is o
 | `GENERIC_OAUTH_AUTHORIZATION_URL` | Authorization endpoint. |
 | `GENERIC_OAUTH_RESOURCE` | RFC 8707 resource indicator. |
 | `GENERIC_OAUTH_SCOPES` | Scopes requested at authorize time. |
+| `GENERIC_OAUTH_TOKEN_AUTH_METHOD` | `none`, `client_secret_post`, or `client_secret_basic`. |
+| `GENERIC_TOKEN_REFRESH_MARGIN_SECONDS` | Proactive refresh margin (default `60`). |
 | `GENERIC_ALLOW_WRITE` | Type default is `false`. The instance checkbox gates the forwarded tools. |
 | `GENERIC_TIMEOUT` | HTTP timeout in seconds (default `30`). |
 
