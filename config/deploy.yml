@@ -112,6 +112,11 @@ asset_path: /rails/public/assets
 %>
 builder:
   arch: amd64
+  # Persist intermediate layers in the local registry. Kamal 2.13 names the
+  # builder after the registry, so the first build otherwise starts cold.
+  cache:
+    type: registry
+    options: mode=max
   args:
     GIT_COMMIT: "<%= git_commit %>"
     GIT_TAG: "<%= git_tag %>"

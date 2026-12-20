@@ -9,7 +9,7 @@ module Emcp
   module Servers
     module Shopify
       class Client
-        API_VERSION = "2026-07"
+        API_VERSION = "2026-10"
         SAFE_RESPONSE_HEADERS = %w[
           content-type cache-control date retry-after
           x-request-id

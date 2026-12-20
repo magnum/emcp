@@ -2,7 +2,7 @@ module github.com/magnum/emcp/telegram-bridge
 
 go 1.26.0
 
-require github.com/gotd/td v0.163.0
+require github.com/gotd/td v0.180.0
 
 require (
 	github.com/andybalholm/brotli v1.2.6 // indirect
@@ -31,7 +31,6 @@ require (
 	go.opentelemetry.io/otel v1.47.0 // indirect
 	go.opentelemetry.io/otel/metric v1.47.0 // indirect
 	go.opentelemetry.io/otel/trace v1.47.0 // indirect
-	go.uber.org/atomic v1.12.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect
 	golang.org/x/crypto v0.58.0 // indirect

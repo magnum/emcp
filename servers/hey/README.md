@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for [HEY](https://hey.com) email and related tools, backed by the official [`basecamp/hey-cli`](https://github.com/basecamp/hey-cli) **v1.14.0**. Also exposes the `hey://skill` resource (official CLI agent skill plus EmCP tool mapping).
+EmCP integration for [HEY](https://hey.com) email and related tools, backed by the official [`basecamp/hey-cli`](https://github.com/basecamp/hey-cli) **v1.15.0**. Also exposes the `hey://skill` resource (official CLI agent skill plus EmCP tool mapping).
 
 ## MCP endpoint
 
@@ -38,7 +38,7 @@ Credentials are stored via the HEY CLI config volume (`HOME=/rails/storage/home`
 
 ## Tools
 
-The catalog follows hey-cli's noun-first commands: boxes, labels, collections, workflows, clips, snippets, search, contacts, The Screener, threads, drafts, calendars/events, todos, habits, time tracking, and journal. Mutations are `write: true` and gated by `HEY_ALLOW_WRITE`.
+The catalog follows hey-cli's noun-first commands: boxes, labels, collections, workflows, clips, snippets, search, contacts and contact groups, The Screener, threads, individual messages, drafts, shared links, bundles, calendars/events, todos, habits, time tracking, journal, account settings, notifications, recycling, and redelivery. Mutations are `write: true` and gated by `HEY_ALLOW_WRITE`. `hey_message_delete` removes individual messages; use `hey_trash` for a whole thread. `hey_attachment_save` writes the file under the server storage directory and returns that path.
 
 For `hey_compose` / `hey_reply` / `hey_forward`, prefer the `paragraphs` array (Markdown, one idea per item). The CLI converts Markdown to HEY rich text. Use `message_html` or `as_html` only for raw HTML. `draft: true` saves instead of sending. `from` on compose/draft edit picks a sender from `hey_account_senders`.
 

@@ -1815,6 +1815,175 @@
     ]
   },
   {
+    "id": "payslip_extra_availabilities_create",
+    "method": "POST",
+    "path": "/public-api/v1/payslip-extra-availabilities/",
+    "summary": "Create an availability payslip extra",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "UUID of the employee"
+      },
+      {
+        "name": "year",
+        "in": "body",
+        "type": "integer",
+        "required": true,
+        "description": "Payroll year"
+      },
+      {
+        "name": "monthly_pay",
+        "in": "body",
+        "type": "integer",
+        "required": true,
+        "description": "Payroll monthly pay. Only calendar months (1-12) accept availability payslip extras."
+      },
+      {
+        "name": "kind",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Calculation basis: DAYS or HOURS",
+        "enum": ["DAYS", "HOURS"]
+      },
+      {
+        "name": "count",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Number of days or hours, greater than 0"
+      },
+      {
+        "name": "amount",
+        "in": "body",
+        "type": "string",
+        "required": true,
+        "description": "Gross amount per day or hour in EUR, greater than 0"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Optional note"
+      }
+    ]
+  },
+  {
+    "id": "payslip_extra_availabilities_destroy",
+    "method": "DELETE",
+    "path": "/public-api/v1/payslip-extra-availabilities/{uuid}/",
+    "summary": "Delete an availability payslip extra",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the availability payslip extra"
+      }
+    ]
+  },
+  {
+    "id": "payslip_extra_availabilities_list",
+    "method": "GET",
+    "path": "/public-api/v1/payslip-extra-availabilities/",
+    "summary": "List availability payslip extras",
+    "scope": "payroll:read",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "employee",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by employee UUID."
+      },
+      {
+        "name": "monthly_pay",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payslip monthly pay."
+      },
+      {
+        "name": "page",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "A page number within the paginated result set."
+      },
+      {
+        "name": "source",
+        "in": "query",
+        "type": "string",
+        "required": false,
+        "description": "Filter by source: USER for the entries inserted manually.",
+        "enum": ["AVAILABILITY", "INTERVENTION", "INTERVENTION_ON_TOP", "USER"]
+      },
+      {
+        "name": "year",
+        "in": "query",
+        "type": "integer",
+        "required": false,
+        "description": "Filter by payslip year."
+      }
+    ]
+  },
+  {
+    "id": "payslip_extra_availabilities_partial_update",
+    "method": "PATCH",
+    "path": "/public-api/v1/payslip-extra-availabilities/{uuid}/",
+    "summary": "Patch an availability payslip extra",
+    "scope": "payroll:write",
+    "multipart": false,
+    "fields": [
+      {
+        "name": "uuid",
+        "in": "path",
+        "type": "string",
+        "required": true,
+        "description": "Identifier of the availability payslip extra"
+      },
+      {
+        "name": "kind",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Calculation basis: DAYS or HOURS",
+        "enum": ["DAYS", "HOURS"]
+      },
+      {
+        "name": "count",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Number of days or hours, greater than 0"
+      },
+      {
+        "name": "amount",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Gross amount per day or hour in EUR, greater than 0"
+      },
+      {
+        "name": "note",
+        "in": "body",
+        "type": "string",
+        "required": false,
+        "description": "Optional note"
+      }
+    ]
+  },
+  {
     "id": "payslip_extra_deduction_kinds_list",
     "method": "GET",
     "path": "/public-api/v1/payslip-extra-deduction-kinds/",

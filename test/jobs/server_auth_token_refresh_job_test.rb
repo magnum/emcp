@@ -37,6 +37,49 @@ class ServerAuthTokenRefreshJobTest < ActiveJob::TestCase
     end
   end
 
+  test "does not enqueue a second refresh while one is already waiting" do
+    assert_enqueued_jobs 1, only: ServerAuthTokenRefreshJob do
+      @server.schedule_service_token_refresh_job!
+      @server.schedule_service_token_refresh_job!
+    end
+  end
+
+  test "clear_finished_logs! deletes executed refresh jobs older than 24 hours" do
+    load_queue_schema!
+
+    old = SolidQueue::Job.create!(
+      queue_name: "default",
+      class_name: "ServerAuthTokenRefreshJob",
+      arguments: { "job_class" => "ServerAuthTokenRefreshJob", "arguments" => [] },
+      finished_at: 25.hours.ago
+    )
+    recent = SolidQueue::Job.create!(
+      queue_name: "default",
+      class_name: "ServerAuthTokenRefreshJob",
+      arguments: { "job_class" => "ServerAuthTokenRefreshJob", "arguments" => [] },
+      finished_at: 2.hours.ago
+    )
+    other = SolidQueue::Job.create!(
+      queue_name: "default",
+      class_name: "CheckStatusJob",
+      arguments: { "job_class" => "CheckStatusJob", "arguments" => [] },
+      finished_at: 25.hours.ago
+    )
+
+    assert_equal 1, ServerAuthTokenRefreshJob.clear_finished_logs!
+    refute SolidQueue::Job.exists?(old.id)
+    assert SolidQueue::Job.exists?(recent.id)
+    assert SolidQueue::Job.exists?(other.id)
+  end
+
+  private
+    def load_queue_schema!
+      return if SolidQueue::Job.connection.data_source_exists?("solid_queue_jobs")
+
+      ActiveRecord::Schema.verbose = false
+      load Rails.root.join("db/queue_schema.rb")
+    end
+
   test "EnsureServiceTokenRefreshJob refreshes enabled servers only" do
     enabled = mcp_server_for("twitter")
     enabled.update!(service_token_refresh_in_minutes: 90)

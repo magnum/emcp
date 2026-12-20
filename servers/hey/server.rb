@@ -12,7 +12,7 @@ module Emcp
         server_id "hey"
         display_name "HEY"
         description "Email, calendar, todos, habits, time tracking, and journal via the official HEY CLI."
-        version "0.3.0"
+        version "0.4.0"
 
         def self.default_service_token_refresh_in_minutes = 10_080 # weekly — CLI access tokens last ~2 weeks
 
@@ -189,9 +189,11 @@ module Emcp
           define_auth_tools
           define_mail_read_tools
           define_contact_tools
+          define_settings_read_tools
           define_calendar_read_tools
           define_write_mail_tools
           define_write_org_tools
+          define_write_settings_tools
           define_write_calendar_tools
         end
 
@@ -566,6 +568,19 @@ module Emcp
           end
 
           define_tool(
+            name: "hey_thread_list",
+            description: "List thread IDs from HEY Sent, Spam, Trash, or Everything. In this listing, id is the topic_id.",
+            properties: {
+              view: string_prop("View: sent, spam, trash, or everything"),
+              **ACCOUNT_PROPERTIES,
+              **PAGE_PROPERTIES,
+            },
+            required: ["view"],
+          ) do |view:, account: nil, limit: nil, fetch_all: false, page: nil|
+            run(@client.thread_list(view: view, limit: limit, fetch_all: fetch_all, page: page, account: account))
+          end
+
+          define_tool(
             name: "hey_threads",
             description: "Read a HEY email thread via `hey thread read`. Bodies are Markdown unless html is true. Entries include recipients and inbound received_via when hydrated.",
             properties: {
@@ -585,6 +600,27 @@ module Emcp
             properties: { topic_id: topic_id_prop },
             required: ["topic_id"],
           ) { |topic_id:| run(@client.attachments(topic_id)) }
+
+          define_tool(
+            name: "hey_bundle",
+            description: "List the unseen threads inside a bundle row. Pass the bundle's box item id, not a topic_id.",
+            properties: {
+              posting_id: string_prop("Bundle box item ID from hey_box"),
+              **ACCOUNT_PROPERTIES,
+              **PAGE_PROPERTIES,
+            },
+            required: ["posting_id"],
+          ) do |posting_id:, account: nil, limit: nil, fetch_all: false, page: nil|
+            run(@client.bundle(posting_id, limit: limit, fetch_all: fetch_all, page: page, account: account))
+          end
+
+          define_tool(
+            name: "hey_shares",
+            description: "List HEY threads that are shared by link.",
+            properties: { **ACCOUNT_PROPERTIES, **CURSOR_PROPERTIES },
+          ) do |account: nil, fetch_all: false, page: nil|
+            run(@client.shares(fetch_all: fetch_all, page: page, account: account))
+          end
 
           define_tool(
             name: "hey_drafts",
@@ -633,11 +669,78 @@ module Emcp
           end
 
           define_tool(
+            name: "hey_contact_groups",
+            description: "List HEY contact groups.",
+            properties: { **ACCOUNT_PROPERTIES, **CURSOR_PROPERTIES },
+          ) do |account: nil, fetch_all: false, page: nil|
+            run(@client.contact_groups(fetch_all: fetch_all, page: page, account: account))
+          end
+
+          define_tool(
+            name: "hey_contact_group",
+            description: "Show a HEY contact group and its contacts.",
+            properties: {
+              group_id: string_prop("Contact group ID"),
+              **ACCOUNT_PROPERTIES,
+              **CURSOR_PROPERTIES,
+            },
+            required: ["group_id"],
+          ) do |group_id:, account: nil, fetch_all: false, page: nil|
+            run(@client.contact_group(group_id, fetch_all: fetch_all, page: page, account: account))
+          end
+
+          define_tool(
             name: "hey_contact_note",
             description: "Read a contact's private note.",
             properties: { contact_id: string_prop("Contact ID"), html: boolean_prop("Return HTML"), **ACCOUNT_PROPERTIES },
             required: ["contact_id"],
           ) { |contact_id:, html: false, account: nil| run(@client.contact_note_show(contact_id, html: html, account: account)) }
+        end
+
+        def define_settings_read_tools
+          define_tool(
+            name: "hey_account_settings",
+            description: "Show the HEY identity's date, time, and sending settings.",
+            properties: ACCOUNT_PROPERTIES,
+          ) { |account: nil| run(@client.account_settings(account: account)) }
+
+          define_tool(
+            name: "hey_account_autoresponders",
+            description: "List the autoresponder of every linked HEY account.",
+            properties: { **ACCOUNT_PROPERTIES, **CURSOR_PROPERTIES },
+          ) do |account: nil, fetch_all: false, page: nil|
+            run(@client.account_autoresponders(fetch_all: fetch_all, page: page, account: account))
+          end
+
+          define_tool(
+            name: "hey_account_autoresponder",
+            description: "Show the selected account's autoresponder.",
+            properties: ACCOUNT_PROPERTIES,
+          ) { |account: nil| run(@client.account_autoresponder(account: account)) }
+
+          define_tool(
+            name: "hey_notifications",
+            description: "List what sends push notifications in HEY.",
+            properties: { **ACCOUNT_PROPERTIES, **CURSOR_PROPERTIES },
+          ) do |account: nil, fetch_all: false, page: nil|
+            run(@client.notifications(fetch_all: fetch_all, page: page, account: account))
+          end
+
+          define_tool(
+            name: "hey_recycling",
+            description: "List what HEY recycles once mail is old.",
+            properties: { **ACCOUNT_PROPERTIES, **CURSOR_PROPERTIES },
+          ) do |account: nil, fetch_all: false, page: nil|
+            run(@client.recycling(fetch_all: fetch_all, page: page, account: account))
+          end
+
+          define_tool(
+            name: "hey_redelivery",
+            description: "List the senders whose mail HEY redelivers.",
+            properties: { **ACCOUNT_PROPERTIES, **CURSOR_PROPERTIES },
+          ) do |account: nil, fetch_all: false, page: nil|
+            run(@client.redelivery(fetch_all: fetch_all, page: page, account: account))
+          end
         end
 
         def define_calendar_read_tools
@@ -857,6 +960,57 @@ module Emcp
             required: ["topic_id"],
             write: true,
           ) { |topic_id:| run(@client.unshare(topic_id)) }
+
+          define_tool(
+            name: "hey_thread_update",
+            description: "Rename a HEY thread. This changes the subject shown in the account and does not email anyone.",
+            properties: {
+              topic_id: topic_id_prop,
+              name: string_prop("New thread name"),
+              **ACCOUNT_PROPERTIES,
+            },
+            required: %w[topic_id name],
+            write: true,
+          ) { |topic_id:, name:, account: nil| run(@client.thread_update(topic_id, name: name, account: account)) }
+
+          define_tool(
+            name: "hey_thread_comment",
+            description: "Add an internal note to a HEY thread. The note is never emailed, but everyone with access to the thread sees it.",
+            properties: {
+              topic_id: topic_id_prop,
+              message: string_prop("Note as Markdown"),
+              message_html: string_prop("Note as raw HTML"),
+              dry_run: boolean_prop("Show who would see the note without adding it"),
+              **ACCOUNT_PROPERTIES,
+            },
+            required: ["topic_id"],
+            write: true,
+          ) do |topic_id:, message: nil, message_html: nil, dry_run: false, account: nil|
+            run(@client.thread_comment(topic_id, message: message, message_html: message_html, dry_run: dry_run, account: account))
+          end
+
+          define_tool(
+            name: "hey_message_delete",
+            description: "Delete individual HEY messages by entry ID, or one sender's messages in one thread. Does not trash a whole thread; use hey_trash for that. dry_run previews the selection.",
+            properties: {
+              entry_ids: array_prop("Entry IDs from hey_threads"),
+              thread: topic_id_prop,
+              from: string_prop("Exact From email address; requires thread"),
+              dry_run: boolean_prop("Preview the selected messages without deleting them"),
+              **ACCOUNT_PROPERTIES,
+            },
+            write: true,
+          ) do |entry_ids: nil, thread: nil, from: nil, dry_run: false, account: nil|
+            run(@client.message_delete(entry_ids, thread: thread, from: from, dry_run: dry_run, account: account))
+          end
+
+          define_tool(
+            name: "hey_attachment_save",
+            description: "Save a HEY attachment under the server storage directory and return the CLI result.",
+            properties: { attachment_id: string_prop("Attachment ID from hey_attachments, like 456:1") },
+            required: ["attachment_id"],
+            write: true,
+          ) { |attachment_id:| run(@client.attachment_save(attachment_id, output: hey_attachment_dir)) }
 
           %w[seen unseen].each do |action|
             define_tool(
@@ -1283,6 +1437,173 @@ module Emcp
             required: ["contact_id"],
             write: true,
           ) { |contact_id:, account: nil| run(@client.contact_note_delete(contact_id, account: account)) }
+
+          define_tool(
+            name: "hey_contact_group_create",
+            description: "Create a HEY contact group.",
+            properties: {
+              name: string_prop("Group name"),
+              contacts: array_prop("Contact email addresses to add"),
+              **ACCOUNT_PROPERTIES,
+            },
+            required: ["name"],
+            write: true,
+          ) { |name:, contacts: nil, account: nil| run(@client.contact_group_create(name, contacts: contacts, account: account)) }
+
+          define_tool(
+            name: "hey_contact_group_update",
+            description: "Rename a contact group or replace its contacts. contacts replaces the whole membership.",
+            properties: {
+              group_id: string_prop("Contact group ID"),
+              name: string_prop("New group name"),
+              contacts: array_prop("Contact email addresses that should remain in the group"),
+              **ACCOUNT_PROPERTIES,
+            },
+            required: ["group_id"],
+            write: true,
+          ) do |group_id:, name: nil, contacts: nil, account: nil|
+            run(@client.contact_group_update(group_id, name: name, contacts: contacts, account: account))
+          end
+
+          define_tool(
+            name: "hey_contact_group_delete",
+            description: "Delete a HEY contact group.",
+            properties: { group_id: string_prop("Contact group ID"), **ACCOUNT_PROPERTIES },
+            required: ["group_id"],
+            write: true,
+          ) { |group_id:, account: nil| run(@client.contact_group_delete(group_id, account: account)) }
+        end
+
+        def define_write_settings_tools
+          define_tool(
+            name: "hey_account_autoresponder_set",
+            description: "Turn the selected account's autoresponder on or off. on can set the Markdown reply and audience.",
+            properties: {
+              state: string_prop("on or off"),
+              message: string_prop("Reply as Markdown, used when turning it on"),
+              audience: string_prop("screened_only or screened_and_new_contacts"),
+              **ACCOUNT_PROPERTIES,
+            },
+            required: ["state"],
+            write: true,
+          ) do |state:, message: nil, audience: nil, account: nil|
+            unless %w[on off].include?(state)
+              next text_response("ERROR: state must be on or off")
+            end
+
+            run(@client.account_autoresponder(state, message: message, audience: audience, account: account))
+          end
+
+          define_tool(
+            name: "hey_account_name",
+            description: "Change your name in the selected linked HEY account.",
+            properties: { name: string_prop("Name shown in the account"), **ACCOUNT_PROPERTIES },
+            required: ["name"],
+            write: true,
+          ) { |name:, account: nil| run(@client.account_name(name, account: account)) }
+
+          define_tool(
+            name: "hey_account_name_tag",
+            description: "Set or turn off the name tag in the selected linked HEY account.",
+            properties: {
+              text: string_prop("Name tag text"),
+              off: boolean_prop("Hide the name tag"),
+              **ACCOUNT_PROPERTIES,
+            },
+            write: true,
+          ) { |text: nil, off: false, account: nil| run(@client.account_name_tag(text, off: off, account: account)) }
+
+          define_tool(
+            name: "hey_account_sender_default",
+            description: "Choose the address new mail goes out from.",
+            properties: {
+              address: string_prop("Sender address or ID from hey_account_senders"),
+              last_used: boolean_prop("Send from the address last used"),
+              **ACCOUNT_PROPERTIES,
+            },
+            write: true,
+          ) do |address: nil, last_used: false, account: nil|
+            run(@client.account_sender_default(address, last_used: last_used, account: account))
+          end
+
+          define_tool(
+            name: "hey_account_time_format",
+            description: "Show HEY times on a 12-hour or 24-hour clock.",
+            properties: { format: string_prop("12h or 24h"), **ACCOUNT_PROPERTIES },
+            required: ["format"],
+            write: true,
+          ) { |format:, account: nil| run(@client.account_time_format(format, account: account)) }
+
+          define_tool(
+            name: "hey_account_time_zone",
+            description: "Set the HEY time zone, or pass auto to follow the computer.",
+            properties: { zone: string_prop("Time zone name, or auto"), **ACCOUNT_PROPERTIES },
+            required: ["zone"],
+            write: true,
+          ) { |zone:, account: nil| run(@client.account_time_zone(zone, account: account)) }
+
+          define_tool(
+            name: "hey_account_undo_send",
+            description: "Turn HEY undo send on or off.",
+            properties: { state: string_prop("on or off"), **ACCOUNT_PROPERTIES },
+            required: ["state"],
+            write: true,
+          ) { |state:, account: nil| run(@client.account_undo_send(state, account: account)) }
+
+          define_tool(
+            name: "hey_account_week_start",
+            description: "Choose the day HEY calendar weeks start on.",
+            properties: { day: string_prop("Day name accepted by hey account week-start"), **ACCOUNT_PROPERTIES },
+            required: ["day"],
+            write: true,
+          ) { |day:, account: nil| run(@client.account_week_start(day, account: account)) }
+
+          define_tool(
+            name: "hey_notifications_imbox",
+            description: "Turn push notifications for new mail in the Imbox on or off.",
+            properties: { state: string_prop("on or off"), **ACCOUNT_PROPERTIES },
+            required: ["state"],
+            write: true,
+          ) { |state:, account: nil| run(@client.notifications_imbox(state, account: account)) }
+
+          define_tool(
+            name: "hey_notifications_off",
+            description: "Stop push notifications from a thread, contact, domain, or collection.",
+            properties: {
+              notifiable_sgid: string_prop("Notifiable SGID from hey_notifications"),
+              **ACCOUNT_PROPERTIES,
+            },
+            required: ["notifiable_sgid"],
+            write: true,
+          ) { |notifiable_sgid:, account: nil| run(@client.notifications_off(notifiable_sgid, account: account)) }
+
+          define_tool(
+            name: "hey_recycling_set",
+            description: "Recycle a sender's or The Feed's mail after a period, for example 30_days.",
+            properties: {
+              target: string_prop("Recyclable SGID, or feed"),
+              period: string_prop("Recycling period, for example 30_days"),
+              **ACCOUNT_PROPERTIES,
+            },
+            required: %w[target period],
+            write: true,
+          ) { |target:, period:, account: nil| run(@client.recycling_set(target, period, account: account)) }
+
+          define_tool(
+            name: "hey_recycling_stop",
+            description: "Stop recycling a sender's or The Feed's mail.",
+            properties: { target: string_prop("Recyclable SGID, or feed"), **ACCOUNT_PROPERTIES },
+            required: ["target"],
+            write: true,
+          ) { |target:, account: nil| run(@client.recycling_stop(target, account: account)) }
+
+          define_tool(
+            name: "hey_redelivery_stop",
+            description: "Stop redelivering a sender's mail.",
+            properties: { id: string_prop("Redelivery ID from hey_redelivery"), **ACCOUNT_PROPERTIES },
+            required: ["id"],
+            write: true,
+          ) { |id:, account: nil| run(@client.redelivery_stop(id, account: account)) }
         end
 
         def define_write_calendar_tools
@@ -1496,6 +1817,12 @@ module Emcp
         end
 
         private
+
+        def hey_attachment_dir
+          dir = File.join(cli_home, "hey-attachments")
+          FileUtils.mkdir_p(dir, mode: 0o700)
+          dir
+        end
 
         def cli_config_dir
           File.join(cli_home, ".config", "hey-cli")

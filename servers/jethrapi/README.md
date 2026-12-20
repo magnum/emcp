@@ -23,7 +23,7 @@ Read tools are available as soon as the token is saved. Create, update, and dele
 One tool per published operation, named `jethr_<operationId>`. Examples:
 
 - `jethr_employees_list`, `jethr_employees_retrieve`, `jethr_employee_overviews_list`
-- `jethr_payrolls_list`, `jethr_payslips_list`, `jethr_bonuses_list`
+- `jethr_payrolls_list`, `jethr_payslips_list`, `jethr_bonuses_list`, `jethr_payslip_extra_availabilities_list`
 - `jethr_expenses_list`, `jethr_presence_absence_requests_list`, `jethr_clockings_list`
 - `jethr_hirings_list`, `jethr_devices_list`, `jethr_documents_list`, `jethr_shifts_list`
 

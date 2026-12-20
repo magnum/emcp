@@ -1,12 +1,12 @@
 # EmCP
 
-Self-hosted [Model Context Protocol](https://modelcontextprotocol.io/) host on **Rails 8** (Ruby 4.0.5, see `mise.toml`).
+Self-hosted [Model Context Protocol](https://modelcontextprotocol.io/) host on **Rails 8** (Ruby 4.0.10, see `mise.toml`).
 
 The operator UI uses a **session login** (`User`). MCP clients authenticate with an **ApiKey** Bearer token and/or per-instance **OAuth 2.1** (PKCE). Each integration is an STI subclass of `McpServer` under `servers/<code>/`.
 
 ## Quick start
 
-You need Ruby 4.0.5 and `config/master.key`. The key is not in git (it decrypts `config/credentials.yml.enc`). Ask the repo owner for it and place it at `config/master.key` before booting.
+You need Ruby 4.0.10 and `config/master.key`. The key is not in git (it decrypts `config/credentials.yml.enc`). Ask the repo owner for it and place it at `config/master.key` before booting.
 
 ```bash
 cp .env.example .env
@@ -107,7 +107,7 @@ The auth form prints that URL. Register that exact string with the provider.
 
 ## Integrations
 
-HEY (CLI 1.14.0), Basecamp (CLI 0.30.0), Fatture in Cloud (API v2), Google Workspace (`gws` 0.22.5), Toggl Track (API v9), Bluesky, Twitter/X (API v2), TeslaMate, Tessie (API), Home Assistant (`hass-cli` 1.0.0), Synology NAS (DSM Web API), 1Password (CLI 2.42.0), WhatsApp (`whatsmeow` bridge), Telegram (MTProto bridge), Microsoft Graph (SharePoint sites), Shopify (Admin API, one store per instance), Browser (Chrome extension relay), Grok Bot (chat bridge through the integrations bot), VoIP (Asterisk ARI + bridge realtime), Jethr (employees, payslips, and reports through the signed-in admin tab), Apple Reminders (iCloud CalDAV), Generic (remote MCP proxy, token or MCP OAuth), Context (hub that proxies other instances). Details are in each `servers/*/README.md`.
+HEY (CLI 1.15.0), Basecamp (CLI 0.33.1), Fatture in Cloud (API v2), Google Workspace (`gws` 0.22.5), Toggl Track (API v9), Bluesky, Twitter/X (API v2), TeslaMate, Tessie (API), Home Assistant (`hass-cli` 1.0.1), Synology NAS (DSM Web API), 1Password (CLI 2.44.0), WhatsApp (`whatsmeow` bridge), Telegram (MTProto bridge), Microsoft Graph (SharePoint sites), Shopify (Admin API, one store per instance), Browser (Chrome extension relay), Grok Bot (chat bridge through the integrations bot), VoIP (Asterisk ARI + bridge realtime), Jethr (employees, payslips, and reports through the signed-in admin tab), Apple Reminders (iCloud CalDAV), Generic (remote MCP proxy, token or MCP OAuth), Context (hub that proxies other instances). Details are in each `servers/*/README.md`.
 
 ## Contexts
 

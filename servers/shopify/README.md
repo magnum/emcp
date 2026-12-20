@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for one Shopify store through the [GraphQL Admin API](https://shopify.dev/docs/api/admin-graphql/2026-07). Each instance is one store you can access. Add another instance for another store.
+EmCP integration for one Shopify store through the [GraphQL Admin API](https://shopify.dev/docs/api/admin-graphql/2026-10). Each instance is one store you can access. Add another instance for another store.
 
 This is store management, not the [Shopify AI Toolkit](https://shopify.dev/docs/apps/build/ai-toolkit). That toolkit runs Shopify CLI on your machine. EmCP calls the Admin API from the host, with a token from the store install.
 
@@ -36,7 +36,7 @@ Operator UI: `/servers/<id>/auth`
 | `SHOPIFY_TOKEN` | Admin API access token |
 | `SHOPIFY_REFRESH_TOKEN` | Refresh token |
 | `SHOPIFY_OAUTH_SCOPES` | Comma-separated override |
-| `SHOPIFY_API_VERSION` | Admin API version (default `2026-07`) |
+| `SHOPIFY_API_VERSION` | Admin API version (default `2026-10`) |
 | `SHOPIFY_ALLOW_WRITE` | Allow GraphQL mutations |
 | `SHOPIFY_TIMEOUT` | HTTP timeout seconds (default `30`) |
 

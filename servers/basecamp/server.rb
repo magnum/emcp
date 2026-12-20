@@ -11,7 +11,7 @@ module Emcp
         server_id "basecamp"
         display_name "Basecamp"
         description "Projects, todos, cards, messages, chat, files, and schedules via the official Basecamp CLI."
-        version "0.2.0"
+        version "0.3.0"
 
         def self.default_service_token_refresh_in_minutes = 10_080 # weekly — CLI access tokens last ~2 weeks
 
@@ -430,6 +430,47 @@ module Emcp
           ) { |id:| run("projects", "show", id) }
 
           define_tool(
+            name: "basecamp_projects_home",
+            description: "Show Home: starred and recent projects, and folders.",
+          ) { run("projects", "home") }
+
+          define_tool(
+            name: "basecamp_projects_directory",
+            description: "List every project you can see, including ones you can join.",
+            properties: {
+              name: string_prop("Only projects whose name contains this text"),
+              inactive: boolean_prop("Only archived and trashed projects"),
+              include_inactive: boolean_prop("Include archived and trashed projects"),
+              page: integer_prop("Fetch a single page"),
+              **LIMIT_PROPERTIES,
+            },
+          ) do |name: nil, inactive: false, include_inactive: false, page: nil, limit: nil, fetch_all: false|
+            run(
+              "projects", "directory",
+              limit: limit,
+              fetch_all: fetch_all,
+              options: { "--name" => name, "--page" => page },
+              flags: { "--inactive" => inactive, "--include-inactive" => include_inactive },
+            )
+          end
+
+          define_tool(
+            name: "basecamp_project_star",
+            description: "Star a project so it stays at the top of your Home.",
+            properties: { id: string_prop("Project ID") },
+            required: ["id"],
+            write: true,
+          ) { |id:| run("projects", "star", id) }
+
+          define_tool(
+            name: "basecamp_project_unstar",
+            description: "Remove a project's star.",
+            properties: { id: string_prop("Project ID") },
+            required: ["id"],
+            write: true,
+          ) { |id:| run("projects", "unstar", id) }
+
+          define_tool(
             name: "basecamp_people",
             description: "List people, optionally scoped to a project.",
             properties: { project: project_prop, **LIMIT_PROPERTIES },
@@ -769,6 +810,51 @@ module Emcp
             description: "List notifications.",
             properties: { page: integer_prop("Page number") },
           ) { |page: nil| run("notifications", options: { "--page" => page }) }
+
+          define_tool(
+            name: "basecamp_notifications_unread",
+            description: "Mark notifications as unread. Use the same page you listed them from.",
+            properties: {
+              ids: array_prop("Notification IDs"),
+              page: integer_prop("Page used when the notifications were listed"),
+            },
+            required: ["ids"],
+            write: true,
+          ) { |ids:, page: nil| run("notifications", "unread", *ids, options: { "--page" => page }) }
+
+          define_tool(
+            name: "basecamp_ping_recipients",
+            description: "List who you can ping.",
+            properties: {
+              include_pings: boolean_prop("Include existing pings"),
+              include_unnamed: boolean_prop("Include pings that were never named"),
+              people_only: boolean_prop("Leave out existing pings"),
+            },
+          ) do |include_pings: false, include_unnamed: false, people_only: false|
+            run(
+              "pings", "recipients",
+              flags: {
+                "--include-pings" => include_pings,
+                "--include-unnamed" => include_unnamed,
+                "--people-only" => people_only,
+              },
+            )
+          end
+
+          define_tool(
+            name: "basecamp_todolist_group_ungroup",
+            description: "Turn a to-do list group back into to-dos. The to-dos keep their IDs.",
+            properties: {
+              id: string_prop("To-do list group ID"),
+              project: project_prop,
+              into: string_prop("To-do list or group ID to move the to-dos into"),
+              list: string_prop("Todolist ID holding the group"),
+            },
+            required: ["id"],
+            write: true,
+          ) do |id:, project: nil, into: nil, list: nil|
+            run("todolistgroups", "ungroup", id, project: project, options: { "--into" => into, "--list" => list })
+          end
 
           define_tool(
             name: "basecamp_timeline",

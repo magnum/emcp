@@ -68,7 +68,7 @@ class HeyClientTest < ActiveSupport::TestCase
     assert_equal %w[forward 99 --to a@b.com --message-html <p>FYI</p> --json], @client.forward("99", to: "a@b.com", message_html: "<p>FYI</p>")
   end
 
-  test "does not pass --limit on commands hey-cli 1.8.1 rejects" do
+  test "does not pass --limit on commands hey-cli rejects" do
     assert_equal %w[workflow view 654 --json], @client.workflow("654")
     refute_includes @client.screener_history(page: "cursor"), "--limit"
     assert_equal %w[screener history --page cursor --json], @client.screener_history(page: "cursor")
@@ -81,7 +81,7 @@ class HeyClientTest < ActiveSupport::TestCase
     refute_includes @client.contacts(fetch_all: true), "--limit"
   end
 
-  test "account senders, draft from, and occurrence edits use 1.8.1 flags" do
+  test "account senders, draft from, and occurrence edits use current CLI flags" do
     assert_equal %w[account senders --json], @client.account_senders
     assert_equal %w[--account 99 account senders --json], @client.account_senders(account: "99")
     assert_equal(
@@ -112,5 +112,23 @@ class HeyClientTest < ActiveSupport::TestCase
     assert_equal %w[move 1 2 --to feed --json], @client.move(%w[1 2], to: "feed")
     assert_equal %w[bubble up 1 --weekend --json], @client.bubble_up("1", weekend: true)
     assert_equal %w[screener approve 91 --box The\ Feed --json], @client.screener_approve("91", box: "The Feed")
+  end
+
+  test "hey-cli 1.15 commands use the new noun-first paths" do
+    assert_equal %w[thread list --in sent --json], @client.thread_list(view: "sent")
+    assert_equal %w[thread update 99 --name Renamed --json], @client.thread_update("99", name: "Renamed")
+    assert_equal %w[message delete 11 12 --dry-run --json], @client.message_delete(%w[11 12], dry_run: true)
+    assert_equal(
+      %w[message delete --thread 99 --from jane@example.com --json],
+      @client.message_delete(nil, thread: "99", from: "jane@example.com"),
+    )
+    assert_equal %w[bundle view 55 --json], @client.bundle("55")
+    assert_equal %w[share list --json], @client.shares
+    assert_equal %w[account settings --json], @client.account_settings
+    assert_equal(
+      %w[contact group create Team --contact a@example.com --contact b@example.com --json],
+      @client.contact_group_create("Team", contacts: [ "a@example.com", "b@example.com" ]),
+    )
+    assert_equal %w[attachment save 456:1 --output /tmp/hey-attachments --json], @client.attachment_save("456:1", output: "/tmp/hey-attachments")
   end
 end

@@ -8,11 +8,11 @@
 # For a containerized dev environment, see Dev Containers: https://guides.rubyonrails.org/getting_started_with_devcontainer.html
 
 # Global build args must be declared before the first FROM (used by later FROM lines).
-ARG RUBY_VERSION=4.0.5
+ARG RUBY_VERSION=4.0.10
 ARG GWS_VERSION=0.22.5
-ARG HEY_VERSION=1.14.0
-ARG BASECAMP_VERSION=0.30.0
-ARG OP_VERSION=2.42.0
+ARG HEY_VERSION=1.15.0
+ARG BASECAMP_VERSION=0.33.1
+ARG OP_VERSION=2.44.0
 
 # --- MCP CLI binaries (hey, basecamp, gws, op) ---
 # Download official release tarballs. Do not git clone: GitHub prompts for a
@@ -20,9 +20,10 @@ ARG OP_VERSION=2.42.0
 FROM debian:bookworm-slim AS basecamp-download
 ARG TARGETARCH
 ARG BASECAMP_VERSION
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl
 WORKDIR /tmp
 RUN case "${TARGETARCH}" in \
       amd64) arch="amd64" ;; \
@@ -41,9 +42,10 @@ RUN case "${TARGETARCH}" in \
 FROM debian:bookworm-slim AS hey-download
 ARG TARGETARCH
 ARG HEY_VERSION
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl
 WORKDIR /tmp
 RUN case "${TARGETARCH}" in \
       amd64) arch="amd64" ;; \
@@ -62,9 +64,10 @@ RUN case "${TARGETARCH}" in \
 FROM debian:bookworm-slim AS gws-download
 ARG TARGETARCH
 ARG GWS_VERSION
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl \
-    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl
 WORKDIR /tmp
 RUN case "${TARGETARCH}" in \
       amd64) target="x86_64-unknown-linux-gnu" ;; \
@@ -83,9 +86,10 @@ RUN case "${TARGETARCH}" in \
 FROM debian:bookworm-slim AS op-download
 ARG TARGETARCH
 ARG OP_VERSION
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl unzip \
-    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl unzip
 WORKDIR /tmp
 RUN case "${TARGETARCH}" in \
       amd64) arch="amd64" ;; \
@@ -100,23 +104,30 @@ RUN case "${TARGETARCH}" in \
     && install -m 0755 op /out/op
 
 FROM docker.io/library/golang:1.27-bookworm AS whatsapp-bridge-build
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends gcc libc6-dev \
-    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev
 WORKDIR /src
 COPY servers/whatsapp/bridge/go.mod servers/whatsapp/bridge/go.sum ./
-RUN GOPROXY=https://proxy.golang.org,direct \
+RUN --mount=type=cache,target=/go/pkg/mod \
+    GOPROXY=https://proxy.golang.org,direct \
     bash -c 'for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download retry $i"; sleep $((i * 4)); done; exit 1'
 COPY servers/whatsapp/bridge/ ./
-RUN CGO_ENABLED=1 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/whatsapp-bridge .
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=1 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/whatsapp-bridge .
 
 FROM docker.io/library/golang:1.27-bookworm AS telegram-bridge-build
 WORKDIR /src
 COPY servers/telegram/bridge/go.mod servers/telegram/bridge/go.sum ./
-RUN GOPROXY=https://proxy.golang.org,direct \
+RUN --mount=type=cache,target=/go/pkg/mod \
+    GOPROXY=https://proxy.golang.org,direct \
     bash -c 'for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download retry $i"; sleep $((i * 4)); done; exit 1'
 COPY servers/telegram/bridge/ ./
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/telegram-bridge .
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/telegram-bridge .
 
 # Make sure RUBY_VERSION matches the Ruby version in .ruby-version
 FROM docker.io/library/ruby:${RUBY_VERSION}-slim AS base
@@ -125,12 +136,15 @@ FROM docker.io/library/ruby:${RUBY_VERSION}-slim AS base
 WORKDIR /rails
 
 # Install base packages
-RUN apt-get update -qq && \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    --mount=type=cache,target=/root/.cache/pip \
+    apt-get update -qq && \
     apt-get install --no-install-recommends -y curl libjemalloc2 libvips libsqlite3-0 ca-certificates \
       python3 python3-pip python3-venv && \
     ln -s /usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2 /usr/local/lib/libjemalloc.so && \
     python3 -m venv /opt/hass-cli && \
-    /opt/hass-cli/bin/pip install --no-cache-dir 'homeassistant-cli==1.0.0' && \
+    /opt/hass-cli/bin/pip install 'homeassistant-cli==1.0.1' && \
     ln -sf /opt/hass-cli/bin/hass-cli /usr/local/bin/hass-cli && \
     printf '%s\n' \
       '# Prefer IPv4. Docker DNS often returns AAAA for Google APIs while the' \
@@ -140,8 +154,7 @@ RUN apt-get update -qq && \
       'precedence 2002::/16       30' \
       'precedence ::/96           20' \
       'precedence ::1/128         10' \
-      > /etc/gai.conf && \
-    rm -rf /var/lib/apt/lists /var/cache/apt/archives
+      > /etc/gai.conf
 
 # Set production environment variables and enable jemalloc for reduced memory usage and latency.
 # CLI config/cache live under the mounted storage volume so tokens survive deploys.
@@ -161,30 +174,25 @@ ENV RAILS_ENV="production" \
 
 # Throw-away build stage to reduce size of final image
 FROM base AS build
-ARG GIT_COMMIT=""
-ARG GIT_TAG=""
 
 # Install packages needed to build gems
-RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential git libpq-dev libsqlite3-dev libyaml-dev pkg-config && \
-    rm -rf /var/lib/apt/lists /var/cache/apt/archives
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    apt-get update -qq && \
+    apt-get install --no-install-recommends -y build-essential git libpq-dev libsqlite3-dev libyaml-dev pkg-config
 
 # Install application gems
 COPY vendor/* ./vendor/
 COPY Gemfile Gemfile.lock ./
 
-RUN bundle install && \
-    rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
+RUN --mount=type=cache,target=/usr/local/bundle/cache \
+    bundle install && \
+    rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git && \
     # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
     bundle exec bootsnap precompile -j 1 --gemfile
 
 # Copy application code
 COPY . .
-
-# Production has no .git. Kamal passes GIT_COMMIT / GIT_TAG; keep VERSION if unset.
-RUN if [ -n "${GIT_COMMIT}" ] || [ -n "${GIT_TAG}" ]; then \
-      printf 'commit=%s\ntag=%s\n' "${GIT_COMMIT}" "${GIT_TAG}" > VERSION; \
-    fi
 
 # Precompile bootsnap code for faster boot times.
 # -j 1 disable parallel compilation to avoid a QEMU bug: https://github.com/rails/bootsnap/issues/495
@@ -215,6 +223,15 @@ USER 1000:1000
 # Copy built artifacts: gems, application
 COPY --chown=rails:rails --from=build "${BUNDLE_PATH}" "${BUNDLE_PATH}"
 COPY --chown=rails:rails --from=build /rails /rails
+
+# Production has no .git. Kamal passes GIT_COMMIT / GIT_TAG; keep VERSION if unset.
+# Declare these after the build stage so a new commit does not invalidate
+# apt, bundle install, or the copied application layers.
+ARG GIT_COMMIT=""
+ARG GIT_TAG=""
+RUN if [ -n "${GIT_COMMIT}" ] || [ -n "${GIT_TAG}" ]; then \
+      printf 'commit=%s\ntag=%s\n' "${GIT_COMMIT}" "${GIT_TAG}" > VERSION; \
+    fi
 
 # Entrypoint prepares the database.
 ENTRYPOINT ["/rails/bin/docker-entrypoint"]

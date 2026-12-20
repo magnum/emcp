@@ -15,8 +15,9 @@ module McpServer::ServiceTokenRefresh
     service_token_refresh_in_minutes.to_i.positive?
   end
 
-  def schedule_service_token_refresh_job!
+  def schedule_service_token_refresh_job!(except_job_id: nil)
     return unless service_token_refresh_enabled?
+    return if ServerAuthTokenRefreshJob.pending_for?(self, except_job_id: except_job_id)
 
     ServerAuthTokenRefreshJob.enqueue_safely(self, wait: service_token_refresh_in_minutes.minutes)
   end

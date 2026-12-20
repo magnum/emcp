@@ -29,13 +29,15 @@ class JethrApiServerTest < ActiveSupport::TestCase
   test "catalog covers every published public api operation" do
     names = @server.tool_catalog.map { |tool| tool[:name] }
 
-    assert_equal 51, Emcp::Servers::JethrApi::Server::OPERATIONS.size
+    assert_equal 55, Emcp::Servers::JethrApi::Server::OPERATIONS.size
     assert_includes names, "jethr_employees_list"
     assert_includes names, "jethr_employees_retrieve"
     assert_includes names, "jethr_payrolls_list"
     assert_includes names, "jethr_expenses_create"
     assert_includes names, "jethr_uploaded_files_create"
-    assert_equal 51, names.count { |name| name.start_with?("jethr_") && name != "emcp_service_info" }
+    assert_includes names, "jethr_payslip_extra_availabilities_list"
+    assert_includes names, "jethr_payslip_extra_availabilities_create"
+    assert_equal 55, names.count { |name| name.start_with?("jethr_") && name != "emcp_service_info" }
     assert tool("jethr_employees_list")[:write] == false
     assert tool("jethr_bonuses_create")[:write]
     assert_includes tool("jethr_employees_retrieve")[:input_schema][:required], "uuid"

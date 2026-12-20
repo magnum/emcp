@@ -13,7 +13,7 @@ module Emcp
           )
         end
 
-        # Only pass listing flags the command actually accepts (hey-cli v1.8.1 .surface).
+        # Only pass listing flags the command actually accepts (hey-cli v1.15.0).
         # --limit is not universal: workflow view, search, screener, and contact list reject it.
         def command(*parts, limit: nil, fetch_all: false, page: nil, account: nil, options: {}, flags: [])
           args = []
@@ -305,8 +305,53 @@ module Emcp
         def share(topic_id) = command("share", topic_id)
         def unshare(topic_id) = command("unshare", topic_id)
 
+        def shares(fetch_all: false, page: nil, account: nil)
+          command("share", "list", fetch_all: fetch_all, page: page, account: account)
+        end
+
         def attachments(topic_id)
           command("attachment", "list", topic_id)
+        end
+
+        def attachment_save(attachment_id, output:)
+          command("attachment", "save", attachment_id, options: { "--output" => output })
+        end
+
+        def thread_list(view:, limit: nil, fetch_all: false, page: nil, account: nil)
+          command(
+            "thread", "list",
+            options: { "--in" => view },
+            limit: limit,
+            fetch_all: fetch_all,
+            page: page,
+            account: account,
+          )
+        end
+
+        def thread_update(topic_id, name:, account: nil)
+          command("thread", "update", topic_id, options: { "--name" => name }, account: account)
+        end
+
+        def thread_comment(topic_id, message: nil, message_html: nil, dry_run: false, account: nil)
+          command(
+            "thread", "comment", topic_id,
+            options: { "-m" => message, "--message-html" => message_html },
+            flags: [("--dry-run" if dry_run)],
+            account: account,
+          )
+        end
+
+        def message_delete(entry_ids, thread: nil, from: nil, dry_run: false, account: nil)
+          command(
+            "message", "delete", *Array(entry_ids).compact,
+            options: { "--thread" => thread, "--from" => from },
+            flags: [("--dry-run" if dry_run)],
+            account: account,
+          )
+        end
+
+        def bundle(posting_id, limit: nil, fetch_all: false, page: nil, account: nil)
+          command("bundle", "view", posting_id, limit: limit, fetch_all: fetch_all, page: page, account: account)
         end
 
         def drafts(limit: nil, fetch_all: false, page: nil, account: nil)
@@ -418,6 +463,107 @@ module Emcp
         def accounts = command("account", "list")
         def account_senders(account: nil) = command("account", "senders", account: account)
         def account_use(id) = command("account", "use", id)
+        def account_settings(account: nil) = command("account", "settings", account: account)
+        def account_autoresponders(fetch_all: false, page: nil, account: nil)
+          command("account", "autoresponders", fetch_all: fetch_all, page: page, account: account)
+        end
+
+        def account_autoresponder(state = "show", message: nil, audience: nil, account: nil)
+          command(
+            "account", "autoresponder", state,
+            options: { "--message" => message, "--audience" => audience },
+            account: account,
+          )
+        end
+
+        def account_name(name, account: nil)
+          command("account", "name", name, account: account)
+        end
+
+        def account_name_tag(text = nil, off: false, account: nil)
+          command("account", "name-tag", *[text].compact, flags: [("--off" if off)], account: account)
+        end
+
+        def account_sender_default(address = nil, last_used: false, account: nil)
+          command(
+            "account", "senders", "default", *[address].compact,
+            flags: [("--last-used" if last_used)],
+            account: account,
+          )
+        end
+
+        def account_time_format(format, account: nil)
+          command("account", "time-format", format, account: account)
+        end
+
+        def account_time_zone(zone, account: nil)
+          command("account", "time-zone", zone, account: account)
+        end
+
+        def account_undo_send(state, account: nil)
+          command("account", "undo-send", state, account: account)
+        end
+
+        def account_week_start(day, account: nil)
+          command("account", "week-start", day, account: account)
+        end
+
+        def contact_groups(fetch_all: false, page: nil, account: nil)
+          command("contact", "group", "list", fetch_all: fetch_all, page: page, account: account)
+        end
+
+        def contact_group(id, fetch_all: false, page: nil, account: nil)
+          command("contact", "group", "show", id, fetch_all: fetch_all, page: page, account: account)
+        end
+
+        def contact_group_create(name, contacts: nil, account: nil)
+          command("contact", "group", "create", name, flags: contact_flags(contacts), account: account)
+        end
+
+        def contact_group_update(id, name: nil, contacts: nil, account: nil)
+          command(
+            "contact", "group", "update", id,
+            options: { "--name" => name },
+            flags: contact_flags(contacts),
+            account: account,
+          )
+        end
+
+        def contact_group_delete(id, account: nil)
+          command("contact", "group", "delete", id, account: account)
+        end
+
+        def notifications(fetch_all: false, page: nil, account: nil)
+          command("notifications", "list", fetch_all: fetch_all, page: page, account: account)
+        end
+
+        def notifications_imbox(state, account: nil)
+          command("notifications", "imbox", state, account: account)
+        end
+
+        def notifications_off(notifiable_sgid, account: nil)
+          command("notifications", "off", notifiable_sgid, account: account)
+        end
+
+        def recycling(fetch_all: false, page: nil, account: nil)
+          command("recycling", "list", fetch_all: fetch_all, page: page, account: account)
+        end
+
+        def recycling_set(target, period, account: nil)
+          command("recycling", "set", target, period, account: account)
+        end
+
+        def recycling_stop(target, account: nil)
+          command("recycling", "stop", target, account: account)
+        end
+
+        def redelivery(fetch_all: false, page: nil, account: nil)
+          command("redelivery", "list", fetch_all: fetch_all, page: page, account: account)
+        end
+
+        def redelivery_stop(id, account: nil)
+          command("redelivery", "stop", id, account: account)
+        end
 
         def calendars = command("calendar", "list")
 
@@ -561,6 +707,10 @@ module Emcp
         def config_show = command("config", "show")
 
         private
+
+        def contact_flags(contacts)
+          Array(contacts).flat_map { |contact| [ "--contact", contact.to_s ] if present?(contact) }.compact
+        end
 
         def present?(value)
           !value.nil? && value != "" && value != false

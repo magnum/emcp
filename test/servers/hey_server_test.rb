@@ -175,23 +175,26 @@ class HeyServerTest < ActiveSupport::TestCase
     assert @server.reload.created?
   end
 
-  test "catalog covers hey-cli v1.8.1 families" do
+  test "catalog covers hey-cli v1.15.0 families" do
     names = @server.tool_catalog.map { |tool| tool[:name] }
 
     %w[
-      hey_boxes hey_box hey_search hey_search_filters hey_threads hey_attachments
+      hey_boxes hey_box hey_search hey_search_filters hey_threads hey_thread_list hey_attachments
       hey_labels hey_label hey_collections hey_collection
-      hey_contacts hey_contact hey_screener hey_screener_approve
+      hey_contacts hey_contact hey_contact_groups hey_screener hey_screener_approve
       hey_drafts hey_draft hey_compose hey_reply hey_forward
       hey_move hey_bubble_up hey_calendars hey_events hey_event_day
       hey_habits hey_habit_create hey_timetrack_categories
-      hey_account_senders
+      hey_account_senders hey_account_settings hey_message_delete hey_bundle
+      hey_shares hey_notifications hey_recycling hey_redelivery
     ].each do |name|
       assert_includes names, name
     end
 
     refute_includes names, "hey_threads_read"
-    assert_equal "0.3.0", @server.class.version
+    assert_equal "0.4.0", @server.class.version
+    assert tool("hey_message_delete")[:write]
+    assert tool("hey_thread_list")[:input_schema][:properties].key?(:view)
   end
 
   test "search uses official refinements instead of a local box scan" do
@@ -276,9 +279,11 @@ class HeyServerTest < ActiveSupport::TestCase
     assert_includes text, "hey box view"
     assert_includes text, "hey thread read"
     assert_includes text, "hey search"
-    assert_includes text, "hey account senders"
+    assert_includes text, "hey account list"
     assert_includes text, "EmCP MCP tools"
-    assert_includes text, "v1.8.1"
+    assert_includes text, "v1.15.0"
+    assert_includes text, "hey thread list"
+    assert_includes text, "hey message delete"
     refute_includes text, "hey threads <topic_id>"
   end
 
