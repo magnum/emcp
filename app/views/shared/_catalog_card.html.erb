@@ -1,7 +1,7 @@
 <%# locals: server %>
 <% icon_button = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-stone-700 hover:bg-stone-200 dark:text-zinc-200 dark:hover:bg-zinc-800" %>
 <% card_tone = server.disconnected? ? "border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-950/40" : "border-stone-300 bg-white dark:border-zinc-700 dark:bg-zinc-950" %>
-<article id="<%= dom_id(server, :catalog_card) %>" class="flex h-full flex-col rounded-2xl border p-4 <%= card_tone %>">
+<article id="<%= dom_id(server, :catalog_card) %>" class="flex h-full flex-col rounded-2xl border p-4 <%= card_tone %>" <%= "data-service-check-needed" unless server.connected? %>>
   <div class="min-w-0">
     <h2 class="min-w-0 truncate text-xl font-bold tracking-tight" title="<%= server.name %>">
       <%= link_to server.name, mcp_server_path(server), class: "hover:underline" %>

@@ -54,6 +54,27 @@ class VoipServerTest < ActiveSupport::TestCase
     assert_nil info[:authenticated]
   end
 
+  test "worker reads the web bridge snapshot instead of the empty local registry" do
+    @server.record_bridge_observation!
+    path = File.join(@server.data_dir, "bridge.status.json")
+    File.write(path, JSON.generate(
+      "connected" => true,
+      "last_heartbeat_at" => Time.current.iso8601,
+      "checked_at" => Time.current.iso8601,
+    ))
+    previous = ENV["SOLID_QUEUE_WORKER"]
+    ENV["SOLID_QUEUE_WORKER"] = "1"
+
+    status = @server.fetch_auth_status
+    info = @server.emcp_service_info
+
+    assert status[:bridge_connected]
+    assert info[:bridge_connected]
+    assert_nil info[:error]
+  ensure
+    previous ? ENV["SOLID_QUEUE_WORKER"] = previous : ENV.delete("SOLID_QUEUE_WORKER")
+  end
+
   test "list calls answers from the cache when the socket is down" do
     Emcp::Servers::Voip::BridgeRegistry.hello(@server.id, [
       { "call_id" => "c-#{'a' * 32}", "state" => "up", "from" => "+390000000000", "to" => "777", "direction" => "inbound" },

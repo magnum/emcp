@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
+require "fileutils"
 require "json"
+require "time"
 require "uri"
 require_relative "client"
 require_relative "request_store"
@@ -127,7 +129,7 @@ module Emcp
 
         def emcp_service_info
           load_credentials!
-          live = BridgeRegistry.snapshot(id)
+          live = bridge_snapshot
           info = {
             bridge_connected: live.connected,
             last_heartbeat_at: live.last_heartbeat_at&.iso8601,
@@ -141,7 +143,7 @@ module Emcp
         def fetch_auth_status
           load_credentials!
           ready = bridge_token.length >= 32
-          live = BridgeRegistry.snapshot(id)
+          live = bridge_snapshot
           {
             authenticated: ready,
             bridge_connected: live.connected,
@@ -192,6 +194,12 @@ module Emcp
 
         def replace_client!
           @client = Client.new(self)
+        end
+
+        def record_bridge_observation!
+          return if Emcp.env_flag?("SOLID_QUEUE_WORKER")
+
+          write_bridge_observation(BridgeRegistry.snapshot(id))
         end
 
         def callback_url = "#{Emcp.public_url}/servers/#{id}/voip_callback"
@@ -384,6 +392,53 @@ module Emcp
             required: [ "call_id" ],
             write: true,
           ) { |call_id:| api_response { hangup_call(call_id:) } }
+        end
+
+        def bridge_snapshot
+          live = BridgeRegistry.snapshot(id)
+          unless Emcp.env_flag?("SOLID_QUEUE_WORKER")
+            write_bridge_observation(live)
+            return live
+          end
+          return live if live.connected
+
+          read_bridge_observation || live
+        end
+
+        def write_bridge_observation(live)
+          FileUtils.mkdir_p(data_dir)
+          File.write(
+            bridge_observation_path,
+            JSON.generate(
+              "connected" => live.connected,
+              "last_heartbeat_at" => live.last_heartbeat_at&.iso8601,
+              "checked_at" => Time.current.iso8601,
+            ),
+            perm: 0o600,
+          )
+        end
+
+        def read_bridge_observation
+          return unless File.file?(bridge_observation_path)
+
+          raw = JSON.parse(File.read(bridge_observation_path))
+          return unless raw.is_a?(Hash)
+
+          checked = Time.iso8601(raw["checked_at"].to_s)
+          return if Time.current - checked > 90
+
+          heartbeat = raw["last_heartbeat_at"].present? ? Time.iso8601(raw["last_heartbeat_at"].to_s) : nil
+          BridgeRegistry::Snapshot.new(
+            connected: raw["connected"] == true,
+            calls: [],
+            last_heartbeat_at: heartbeat,
+          )
+        rescue ArgumentError, JSON::ParserError, SystemCallError
+          nil
+        end
+
+        def bridge_observation_path
+          File.join(data_dir, "bridge.status.json")
         end
 
         private

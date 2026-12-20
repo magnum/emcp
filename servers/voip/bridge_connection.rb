@@ -18,6 +18,7 @@ module Emcp
           driver.on(:error) { connection.finish }
           driver.on(:open) do
             BridgeRegistry.attach(server.id, connection)
+            server.record_bridge_observation!
             connection.write(server.policy_snapshot)
           end
           driver.start
@@ -67,8 +68,10 @@ module Emcp
           case message["type"]
           when "hello"
             BridgeRegistry.hello(@server.id, message["activeCalls"])
+            @server.record_bridge_observation!
           when "ping"
             BridgeRegistry.heartbeat(@server.id)
+            @server.record_bridge_observation!
             write({ "type" => "pong", "ts" => message["ts"] })
           when "ack"
             BridgeRegistry.acknowledge(message)
@@ -105,6 +108,7 @@ module Emcp
             @finished = true
           end
           BridgeRegistry.detach(@server.id, self)
+          @server.record_bridge_observation!
           @io.close rescue nil
         end
 

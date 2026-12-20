@@ -141,6 +141,7 @@ module Emcp
             return { authenticated: false, pairing: false, auth_step: "bridge", error: @client.unreachable_reason }
           end
 
+          start_bridge = false if Emcp.env_flag?("SOLID_QUEUE_WORKER")
           @client.ensure_bridge! if start_bridge && @client.managed?
           if @client.reachable?
             body = @client.status

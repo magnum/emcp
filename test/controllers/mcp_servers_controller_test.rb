@@ -24,6 +24,8 @@ class McpServersControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", mcp_servers_path, text: "Servers"
     assert_select "a[href=?]", contexts_path, text: "Contexts"
     assert_select "form[action=?] button[aria-label=?]", service_state_mcp_server_path(server), "Run service check"
+    assert_select "[data-controller=service-check]"
+    assert_select "article[data-service-check-needed] h2", text: server.name
     assert_select "turbo-frame[src=?]", auth_status_mcp_server_path(server), count: 0
     assert_select "a[aria-label=?]", "Checking authentication", count: 0
     assert_select "a[aria-label=Auth]", count: 0
@@ -97,6 +99,9 @@ class McpServersControllerTest < ActionDispatch::IntegrationTest
     assert_select "article.border-red-300.bg-red-50" do
       assert_select "h2", text: created.name
     end
+
+    get mcp_servers_path, params: { service_state: "connected" }
+    assert_select "article[data-service-check-needed]", count: 0
   end
 
   test "index ANDs text search with tag: filters" do

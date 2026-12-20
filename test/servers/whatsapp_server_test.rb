@@ -76,6 +76,26 @@ class WhatsappServerTest < ActiveSupport::TestCase
     assert_equal "WhatsApp logged this device out", status[:error]
   end
 
+  test "worker auth status does not start a bridge" do
+    ensured = false
+    fake = FakeClient.new(reachable: false, status_payload: {}, ensure_ok: true)
+    fake.define_singleton_method(:ensure_bridge!) { ensured = true }
+    fake.define_singleton_method(:read_observed_status) do
+      { "connected" => true, "logged_in" => true }
+    end
+    @server.instance_variable_set(:@client, fake)
+    previous = ENV["SOLID_QUEUE_WORKER"]
+    ENV["SOLID_QUEUE_WORKER"] = "1"
+
+    status = @server.fetch_auth_status
+
+    refute ensured
+    assert status[:authenticated]
+    assert status[:connected]
+  ensure
+    previous ? ENV["SOLID_QUEUE_WORKER"] = previous : ENV.delete("SOLID_QUEUE_WORKER")
+  end
+
   test "fetch_auth_status is unauthenticated when the bridge is down" do
     install_fake_client!(reachable: false, status_payload: {})
 

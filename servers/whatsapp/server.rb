@@ -85,6 +85,7 @@ module Emcp
 
         def fetch_auth_status(start_bridge: true)
           load_credentials!
+          start_bridge = false if Emcp.env_flag?("SOLID_QUEUE_WORKER")
           if start_bridge && @client.managed?
             @client.ensure_bridge!
           end
