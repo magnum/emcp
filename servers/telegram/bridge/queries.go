@@ -178,9 +178,9 @@ func (a *app) listMessages(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		box, err = api.MessagesGetHistory(r.Context(), &tg.MessagesGetHistoryRequest{
-			Peer:     peer,
-			Limit:    limit,
-			OffsetID: 0,
+			Peer:      peer,
+			Limit:     limit,
+			OffsetID:  0,
 			AddOffset: page * limit,
 		})
 		return err
@@ -288,6 +288,7 @@ func (a *app) sendMessage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
+	a.beginAPISend(chat.ID, random)
 	req := &tg.MessagesSendMessageRequest{
 		Peer:     peer,
 		Message:  body.Message,
@@ -303,19 +304,37 @@ func (a *app) sendMessage(w http.ResponseWriter, r *http.Request) {
 		return err
 	})
 	if err != nil {
+		a.forgetAPISend(random)
 		writeError(w, err)
 		return
 	}
 	messageID := ""
+	var sentMessage *tg.Message
 	switch box := sent.(type) {
 	case *tg.Updates:
+		a.book.absorb(box.Users, box.Chats)
 		for _, update := range box.Updates {
+			a.noteAPIUpdate(update)
 			if msg, ok := messageFromUpdate(update); ok {
 				messageID = strconv.Itoa(msg.ID)
+				sentMessage = msg
+			}
+		}
+	case *tg.UpdatesCombined:
+		a.book.absorb(box.Users, box.Chats)
+		for _, update := range box.Updates {
+			a.noteAPIUpdate(update)
+			if msg, ok := messageFromUpdate(update); ok {
+				messageID = strconv.Itoa(msg.ID)
+				sentMessage = msg
 			}
 		}
 	case *tg.UpdateShortSentMessage:
 		messageID = strconv.Itoa(box.ID)
+	}
+	if messageID != "" {
+		a.rememberAPIMessage(chat.ID, random, messageID)
+		a.recordOutbound(chat, body.Message, messageID, sentMessage)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"message_id": messageID,
@@ -332,7 +351,7 @@ func (a *app) loadChats(ctx context.Context, api *tg.Client) ([]chatJSON, error)
 	const maxDialogs = 1000
 	var (
 		all        []chatJSON
-		seen       = map[string]struct{}{}
+		seen                         = map[string]struct{}{}
 		offsetPeer tg.InputPeerClass = &tg.InputPeerEmpty{}
 		offsetID   int
 		offsetDate int
@@ -615,7 +634,7 @@ func (a *app) messageJSON(msg *tg.Message, chat chatJSON) messageJSON {
 	username := a.username
 	a.mu.Unlock()
 	senderID, senderName := a.book.sender(msg)
-	fromMe := senderID == fmtID(selfID) && selfID != 0
+	fromMe := msg.Out || (senderID == fmtID(selfID) && selfID != 0)
 	item := messageJSON{
 		MessageID:     strconv.Itoa(msg.ID),
 		ChatID:        chat.ID,
@@ -628,7 +647,6 @@ func (a *app) messageJSON(msg *tg.Message, chat chatJSON) messageJSON {
 		FromMe:        fromMe,
 		MentionsOwner: mentions(selfID, username, msg),
 		Muted:         chat.Muted,
-		SkipWebhook:   fromMe,
 	}
 	if item.ChatID == "" {
 		item.ChatID = a.book.chatID(msg.PeerID)
@@ -642,15 +660,14 @@ func (a *app) serviceJSON(msg *tg.MessageService, chat chatJSON) messageJSON {
 		action = strings.TrimPrefix(msg.Action.TypeName(), "messageAction")
 	}
 	item := messageJSON{
-		MessageID:   strconv.Itoa(msg.ID),
-		ChatID:      chat.ID,
-		ChatTitle:   chat.Title,
-		ChatType:    chat.Type,
-		Text:        "[service: " + action + "]",
-		Timestamp:   rfc3339(msg.Date),
-		FromMe:      msg.Out,
-		Muted:       chat.Muted,
-		SkipWebhook: msg.Out,
+		MessageID: strconv.Itoa(msg.ID),
+		ChatID:    chat.ID,
+		ChatTitle: chat.Title,
+		ChatType:  chat.Type,
+		Text:      "[service: " + action + "]",
+		Timestamp: rfc3339(msg.Date),
+		FromMe:    msg.Out,
+		Muted:     chat.Muted,
 	}
 	if item.ChatID == "" {
 		item.ChatID = a.book.chatID(msg.PeerID)
@@ -695,14 +712,17 @@ func (a *app) onUpdate(_ context.Context, updates tg.UpdatesClass) error {
 	case *tg.Updates:
 		a.book.absorb(box.Users, box.Chats)
 		for _, update := range box.Updates {
+			a.noteAPIUpdate(update)
 			a.forward(update)
 		}
 	case *tg.UpdatesCombined:
 		a.book.absorb(box.Users, box.Chats)
 		for _, update := range box.Updates {
+			a.noteAPIUpdate(update)
 			a.forward(update)
 		}
 	case *tg.UpdateShort:
+		a.noteAPIUpdate(box.Update)
 		a.forward(box.Update)
 	}
 	return nil
@@ -710,11 +730,40 @@ func (a *app) onUpdate(_ context.Context, updates tg.UpdatesClass) error {
 
 func (a *app) forward(update tg.UpdateClass) {
 	msg, ok := messageFromUpdate(update)
-	if !ok || msg.Out {
+	if !ok {
 		return
 	}
 	payload := a.messageJSON(msg, chatJSON{})
-	if payload.FromMe || payload.SkipWebhook || a.inboundURL == "" {
+	if a.apiEcho(payload.ChatID, payload.MessageID) {
+		payload.SkipWebhook = true
+		payload.FromMe = true
+	}
+	a.postInbound(payload)
+}
+
+// recordOutbound tells Rails about a message sent through telegram_send_message.
+// skip_webhook stops that echo from firing the operator webhook.
+func (a *app) recordOutbound(chat chatJSON, text, messageID string, msg *tg.Message) {
+	payload := messageJSON{
+		MessageID: messageID,
+		ChatID:    chat.ID,
+		ChatTitle: chat.Title,
+		ChatType:  chat.Type,
+		Text:      text,
+		Timestamp: time.Now().UTC().Format(time.RFC3339),
+		FromMe:    true,
+		Muted:     chat.Muted,
+	}
+	if msg != nil {
+		payload = a.messageJSON(msg, chat)
+	}
+	payload.FromMe = true
+	payload.SkipWebhook = true
+	a.postInbound(payload)
+}
+
+func (a *app) postInbound(payload messageJSON) {
+	if a.inboundURL == "" || payload.MessageID == "" {
 		return
 	}
 	body, err := jsonMarshal(payload)
@@ -732,6 +781,98 @@ func (a *app) forward(update tg.UpdateClass) {
 		return
 	}
 	_ = resp.Body.Close()
+}
+
+func (a *app) beginAPISend(chatID string, randomID int64) {
+	a.apiMu.Lock()
+	defer a.apiMu.Unlock()
+	a.pruneAPISendsLocked(time.Now())
+	a.apiSends = append(a.apiSends, apiSend{chatID: chatID, randomID: randomID, at: time.Now()})
+}
+
+func (a *app) noteAPIUpdate(update tg.UpdateClass) {
+	item, ok := update.(*tg.UpdateMessageID)
+	if !ok {
+		return
+	}
+	a.bindAPIMessage(item.RandomID, strconv.Itoa(item.ID))
+}
+
+func (a *app) bindAPIMessage(randomID int64, messageID string) {
+	if randomID == 0 || messageID == "" {
+		return
+	}
+	a.apiMu.Lock()
+	defer a.apiMu.Unlock()
+	a.pruneAPISendsLocked(time.Now())
+	for i := range a.apiSends {
+		if a.apiSends[i].randomID == randomID {
+			a.apiSends[i].messageID = messageID
+			return
+		}
+	}
+}
+
+func (a *app) rememberAPIMessage(chatID string, randomID int64, messageID string) {
+	if messageID == "" {
+		return
+	}
+	a.apiMu.Lock()
+	defer a.apiMu.Unlock()
+	a.pruneAPISendsLocked(time.Now())
+	for i := range a.apiSends {
+		if a.apiSends[i].randomID == randomID || (a.apiSends[i].chatID == chatID && a.apiSends[i].messageID == messageID) {
+			a.apiSends[i].messageID = messageID
+			if chatID != "" {
+				a.apiSends[i].chatID = chatID
+			}
+			return
+		}
+	}
+	a.apiSends = append(a.apiSends, apiSend{chatID: chatID, randomID: randomID, messageID: messageID, at: time.Now()})
+}
+
+func (a *app) apiEcho(chatID, messageID string) bool {
+	if messageID == "" {
+		return false
+	}
+	a.apiMu.Lock()
+	defer a.apiMu.Unlock()
+	a.pruneAPISendsLocked(time.Now())
+	for i := range a.apiSends {
+		if a.apiSends[i].messageID == messageID {
+			return true
+		}
+	}
+	for i := range a.apiSends {
+		if a.apiSends[i].messageID == "" && (chatID == "" || a.apiSends[i].chatID == chatID) {
+			a.apiSends[i].messageID = messageID
+			return true
+		}
+	}
+	return false
+}
+
+func (a *app) forgetAPISend(randomID int64) {
+	a.apiMu.Lock()
+	defer a.apiMu.Unlock()
+	kept := a.apiSends[:0]
+	for _, item := range a.apiSends {
+		if item.randomID != randomID || item.messageID != "" {
+			kept = append(kept, item)
+		}
+	}
+	a.apiSends = kept
+}
+
+func (a *app) pruneAPISendsLocked(now time.Time) {
+	kept := a.apiSends[:0]
+	for _, item := range a.apiSends {
+		if now.Sub(item.at) <= 2*time.Minute {
+			kept = append(kept, item)
+		}
+	}
+	a.apiSends = kept
 }
 
 func messageFromUpdate(update tg.UpdateClass) (*tg.Message, bool) {

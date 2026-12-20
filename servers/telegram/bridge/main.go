@@ -43,8 +43,18 @@ type app struct {
 	ready    bool
 	book     *peerBook
 
+	apiMu    sync.Mutex
+	apiSends []apiSend
+
 	codeCh chan string
 	passCh chan string
+}
+
+type apiSend struct {
+	chatID    string
+	randomID  int64
+	messageID string
+	at        time.Time
 }
 
 func main() {

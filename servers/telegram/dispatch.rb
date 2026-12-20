@@ -32,21 +32,25 @@ module Emcp
         end
 
         def decision_for
-          return skip("from_me") if message.from_me? || message.skip_webhook?
+          return skip("skip_webhook") if message.skip_webhook?
           return skip("channel") if hook.ignore_channels? && message.channel?
           return skip(message.chat_type) unless hook.accepts_chat_type?(message.chat_type)
           return skip("chat_id") unless hook.accepts_chat_id?(message.chat_id)
           return skip("muted") if hook.ignore_muted? && message.muted?
-          return skip("mention") if hook.mentions_only? && !message.private? && !message.mentions_owner?
-
-          case hook.respond_by_status
-          when "active"
-            return skip("owner_status") unless hook.owner_active?
-          when "away"
-            return skip("owner_status") unless hook.owner_away?
-          end
 
           words = matched_words(message.text)
+          if message.from_me?
+            return skip("owner_status") if owner_status_blocks?
+            if words.any?
+              return deliver_decision("word", words)
+            end
+
+            return skip("from_me")
+          end
+
+          return skip("mention") if hook.mentions_only? && !message.private? && !message.mentions_owner?
+          return skip("owner_status") if owner_status_blocks?
+
           triggers = hook.selected_respond_whens
           return skip("never") if triggers.empty?
           return deliver_decision("always", words) if triggers.include?("always")
@@ -59,6 +63,17 @@ module Emcp
         private
 
         attr_reader :hook, :message
+
+        def owner_status_blocks?
+          case hook.respond_by_status
+          when "active"
+            !hook.owner_active?
+          when "away"
+            !hook.owner_away?
+          else
+            false
+          end
+        end
 
         def matched_words(text)
           tokens = hook.consider_words.to_s.split(",").map(&:strip).reject(&:blank?)

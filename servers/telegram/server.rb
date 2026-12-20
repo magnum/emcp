@@ -278,7 +278,10 @@ module Emcp
 
         def accept_inbound_message!(attrs)
           message = InboundMessage.new(attrs)
-          return if message.skip_webhook?
+          if message.skip_webhook?
+            remember_api_send!(message)
+            return
+          end
 
           telegram_hooks.enabled.find_each { |hook| hook.deliver_message!(message) }
         end
@@ -307,6 +310,16 @@ module Emcp
         end
 
         private
+
+        def remember_api_send!(message)
+          return if message.id.blank?
+
+          telegram_hooks.find_each do |hook|
+            hook.receipts.create!(message_id: message.id, outcome: "filtered", reason: "api_send")
+          rescue ActiveRecord::RecordNotUnique
+            nil
+          end
+        end
 
         def link_status(raw)
           body = stringify_keys(raw.is_a?(Hash) ? raw : {})

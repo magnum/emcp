@@ -97,3 +97,51 @@ func TestChatsFromKeepsLastMessagePerPeer(t *testing.T) {
 		t.Fatalf("group last = %+v", group.LastMessage)
 	}
 }
+
+func TestManualOwnerMessageIsNotMarkedSkipWebhook(t *testing.T) {
+	bridge := &app{book: newPeerBook(), selfID: 42}
+	bridge.book.absorb([]tg.UserClass{&tg.User{ID: 42, FirstName: "Owner"}}, nil)
+	msg := &tg.Message{
+		ID:      7,
+		Out:     true,
+		PeerID:  &tg.PeerUser{UserID: 9},
+		FromID:  &tg.PeerUser{UserID: 42},
+		Message: ".mario ciao",
+		Date:    1_700_000_000,
+	}
+
+	payload := bridge.messageJSON(msg, chatJSON{ID: "9", Title: "Ada", Type: "private"})
+	if !payload.FromMe {
+		t.Fatalf("owner message must stay marked from me: %#v", payload)
+	}
+	if payload.SkipWebhook {
+		t.Fatalf("manual owner message must reach Rails: %#v", payload)
+	}
+	if bridge.apiEcho(payload.ChatID, payload.MessageID) {
+		t.Fatal("manual owner message must not look like an API send")
+	}
+}
+
+func TestAPISendEchoIsMarkedSkipWebhook(t *testing.T) {
+	bridge := &app{book: newPeerBook(), selfID: 42}
+	bridge.beginAPISend("9", 55)
+	bridge.noteAPIUpdate(&tg.UpdateMessageID{ID: 8, RandomID: 55})
+
+	if !bridge.apiEcho("9", "8") {
+		t.Fatal("API send id must be recognized")
+	}
+	if bridge.apiEcho("9", "9") {
+		t.Fatal("a later manual message must not inherit the API send")
+	}
+}
+
+func TestPendingAPISendClaimsTheNextOutgoingID(t *testing.T) {
+	bridge := &app{book: newPeerBook()}
+	bridge.beginAPISend("9", 77)
+	if !bridge.apiEcho("9", "11") {
+		t.Fatal("outgoing echo before the send response must be treated as the API send")
+	}
+	if bridge.apiEcho("9", "12") {
+		t.Fatal("only the claimed echo belongs to the API send")
+	}
+}

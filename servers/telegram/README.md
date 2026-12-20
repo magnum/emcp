@@ -113,7 +113,7 @@ Payload:
 }
 ```
 
-Timestamps are RFC3339 UTC. Messages sent by the linked account are not forwarded.
+Timestamps are RFC3339 UTC. A message written by the linked account is forwarded, and the webhook fires only when the text matches a word in Words. Messages sent by `telegram_send_message` are marked `skip_webhook` and do not call the webhook.
 
 ## Tools
 

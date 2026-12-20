@@ -110,14 +110,48 @@ class TelegramDispatchTest < ActiveSupport::TestCase
     assert_equal "never", @hook.receipts.find_by!(message_id: "never").reason
   end
 
-  test "a disabled hook and messages from this account are ignored" do
+  test "a disabled hook is ignored" do
     @hook.update!(enabled: false)
     @server.accept_inbound_message!(inbound(id: "off"))
     assert_empty @hook.receipts
+  end
 
-    @hook.update!(enabled: true)
-    @server.accept_inbound_message!(inbound(id: "mine", is_from_me: true))
-    assert_empty @hook.receipts
+  test "a manual owner message with a trigger word starts the webhook" do
+    @hook.update!(respond_when: "always", consider_words: ".mario", chat_types: "private,group", mentions_only: true)
+    assert_enqueued_jobs 1, only: WebhookJob do
+      @server.accept_inbound_message!(inbound(id: "owner-word", is_from_me: true, skip_webhook: false, text: ".mario ciao", chat_type: "group"))
+    end
+    receipt = @hook.receipts.find_by!(message_id: "owner-word")
+    assert receipt.sent?
+    assert_equal "word", receipt.reason
+    body = JSON.parse(receipt.webhook.body)
+    assert_equal "word", body["messages"].first["match_reason"]
+    assert_equal [ ".mario" ], body["messages"].first["matched_words"]
+  end
+
+  test "an api send is ignored and a later echo does not loop" do
+    @hook.update!(respond_when: "always", consider_words: ".mario")
+    assert_no_enqueued_jobs only: WebhookJob do
+      @server.accept_inbound_message!(inbound(id: "api-1", is_from_me: true, skip_webhook: true, text: ".mario risposta"))
+    end
+    receipt = @hook.receipts.find_by!(message_id: "api-1")
+    assert receipt.filtered?
+    assert_equal "api_send", receipt.reason
+
+    assert_no_enqueued_jobs only: WebhookJob do
+      @server.accept_inbound_message!(inbound(id: "api-1", is_from_me: true, skip_webhook: false, text: ".mario risposta"))
+    end
+    assert_equal 1, @hook.receipts.where(message_id: "api-1").count
+  end
+
+  test "a manual owner message without a trigger word is filtered" do
+    @hook.update!(respond_when: "always", consider_words: ".mario")
+    assert_no_enqueued_jobs only: WebhookJob do
+      @server.accept_inbound_message!(inbound(id: "owner-plain", is_from_me: true, skip_webhook: false, text: "ciao"))
+    end
+    receipt = @hook.receipts.find_by!(message_id: "owner-plain")
+    assert receipt.filtered?
+    assert_equal "from_me", receipt.reason
   end
 
   private
