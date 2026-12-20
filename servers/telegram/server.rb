@@ -119,7 +119,18 @@ module Emcp
         def auth_status_cache_ttl = 0
 
         def emcp_service_info
-          fetch_auth_status(start_bridge: false)
+          status = fetch_auth_status(start_bridge: false)
+          connected = status[:connected] == true
+          info = {
+            bridge_connected: connected,
+            logged_in: status[:logged_in],
+            user_id: status[:user_id],
+            username: status[:username],
+            name: status[:name],
+            phone: status[:phone],
+          }.compact
+          info[:error] = status[:error].presence || "Telegram bridge is not connected" unless connected
+          info
         end
 
         def fetch_auth_status(start_bridge: true)
@@ -304,7 +315,7 @@ module Emcp
           step = body["auth_step"].to_s
           step = "ready" if logged_in && connected && step.blank?
           {
-            authenticated: logged_in && connected,
+            authenticated: logged_in,
             connected: connected,
             logged_in: logged_in,
             pairing: %w[code password].include?(step),

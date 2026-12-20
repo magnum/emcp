@@ -62,6 +62,27 @@ class TelegramServerTest < ActiveSupport::TestCase
     assert_match(/write method disabled/, error.message)
   end
 
+  test "service info fails when the logged-in bridge is disconnected" do
+    fake = Object.new
+    fake.define_singleton_method(:credentials_ready?) { true }
+    fake.define_singleton_method(:bridge_configured?) { true }
+    fake.define_singleton_method(:managed?) { false }
+    fake.define_singleton_method(:reachable?) { true }
+    fake.define_singleton_method(:status) do
+      { "connected" => false, "logged_in" => true, "user_id" => "42", "username" => "ada" }
+    end
+    @server.instance_variable_set(:@client, fake)
+
+    status = @server.fetch_auth_status
+    assert status[:authenticated]
+    refute status[:connected]
+
+    info = @server.emcp_service_info
+    refute info[:bridge_connected]
+    assert_equal "Telegram bridge is not connected", info[:error]
+    assert_nil info[:authenticated]
+  end
+
   test "status reports the linked user" do
     install_fake!(status_payload: {
       "connected" => true,

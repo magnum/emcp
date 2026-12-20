@@ -96,7 +96,11 @@ module Emcp
         end
 
         def emcp_service_info
-          fetch_auth_status
+          load_credentials!
+          connected = persisted? && id.present? && SessionRegistry.current.connected?(id)
+          info = { extension_connected: connected }
+          info[:error] = "extension offline" unless connected
+          info
         end
 
         def fetch_auth_status

@@ -69,7 +69,15 @@ module Emcp
         def auth_status_cache_ttl = 120
 
         def emcp_service_info
-          fetch_auth_status
+          load_credentials!
+          raw = @client.run(@client.whoami, truncate: false)
+          data = parse_json_object(raw)
+          {
+            account_type: data["type"],
+            state: data["state"],
+            name: data["name"],
+            user_id: data["id"],
+          }
         end
 
         def fetch_auth_status

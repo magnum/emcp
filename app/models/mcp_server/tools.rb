@@ -165,7 +165,7 @@ module McpServer::Tools
 
     define_tool(
       name: "emcp_service_info",
-      description: "EmCP info for this instance. connected is true only after a live read-only call to the upstream service.",
+      description: "EmCP info for this instance. service_state is connected only after authentication and a live read-only call to the upstream service.",
     ) { api_response(persist_service_probe!) }
   end
 
@@ -212,10 +212,7 @@ module McpServer::Tools
     message = auth_failure_message(result, error)
     return if message.blank?
 
-    apply_service_report!(
-      "connected" => false,
-      "detail" => { "error" => message },
-    )
+    record_auth_failure!(message)
   rescue StandardError => e
     Rails.logger.error("[mcp] #{activity_log_code} auth state: #{e.class}: #{e.message}")
   end

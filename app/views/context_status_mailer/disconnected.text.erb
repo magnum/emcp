@@ -1,11 +1,11 @@
 <%= @context.name %>
 
-Not authenticated:
+Disconnected:
 <% @failures.each do |server| %>
 - <%= server[:name] %> (<%= server[:instance] %>)<%= " — paused" if server[:paused] %><%= ": #{server[:error]}" if server[:error].present? %>
 <% end %>
 
-Authenticated:
+Connected:
 <% if @healthy.empty? %>
 - none
 <% else %>

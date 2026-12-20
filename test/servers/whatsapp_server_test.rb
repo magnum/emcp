@@ -69,7 +69,8 @@ class WhatsappServerTest < ActiveSupport::TestCase
     status = @server.emcp_service_info
 
     refute ensured
-    refute status[:authenticated]
+    refute status[:bridge_connected]
+    assert_nil status[:authenticated]
     assert_equal "WhatsApp logged this device out", status[:error]
   end
 
@@ -79,6 +80,37 @@ class WhatsappServerTest < ActiveSupport::TestCase
     status = @server.fetch_auth_status
     refute status[:authenticated]
     assert_match(/bridge is not running/, status[:error])
+  end
+
+  test "fetch_auth_status is authenticated when the account is logged in" do
+    install_fake_client!(
+      reachable: true,
+      status_payload: {
+        "connected" => false,
+        "logged_in" => true,
+        "jid" => "393331234567@s.whatsapp.net"
+      },
+    )
+
+    status = @server.fetch_auth_status
+    assert status[:authenticated]
+    refute status[:connected]
+  end
+
+  test "service info fails when the logged-in bridge is disconnected" do
+    install_fake_client!(
+      reachable: true,
+      status_payload: {
+        "connected" => false,
+        "logged_in" => true,
+        "jid" => "393331234567@s.whatsapp.net"
+      },
+    )
+
+    info = @server.emcp_service_info
+    refute info[:bridge_connected]
+    assert_equal "WhatsApp bridge is not connected", info[:error]
+    assert_nil info[:authenticated]
   end
 
   test "fetch_auth_status is authenticated when the bridge is linked" do

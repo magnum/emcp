@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 class ContextStatusMailer < ApplicationMailer
-  def unauthenticated(context, failures, healthy = [])
+  def disconnected(context, failures, healthy = [])
     @context = context
     @failures = failures
     @healthy = healthy

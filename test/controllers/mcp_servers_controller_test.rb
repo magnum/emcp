@@ -23,7 +23,9 @@ class McpServersControllerTest < ActionDispatch::IntegrationTest
     server = mcp_server_for("hey")
     assert_select "a[href=?]", mcp_servers_path, text: "Servers"
     assert_select "a[href=?]", contexts_path, text: "Contexts"
-    assert_select "a[href=?][aria-label=?]", auth_mcp_server_path(server), "Checking authentication"
+    assert_select "form[action=?] button[aria-label=?]", service_state_mcp_server_path(server), "Run service check"
+    assert_select "turbo-frame[src=?]", auth_status_mcp_server_path(server), count: 0
+    assert_select "a[aria-label=?]", "Checking authentication", count: 0
     assert_select "a[aria-label=Auth]", count: 0
     assert_select "a.underline", text: "Servers"
     assert_select "option", text: "Context", count: 0
@@ -179,7 +181,7 @@ class McpServersControllerTest < ActionDispatch::IntegrationTest
   test "show places the service state icon under the type and prints service info" do
     post sign_in_path, params: { email: @user.email, password: "password123" }
     server = mcp_server_for("hey")
-    server.update!(service_info: { "connected" => false, "detail" => { "error" => "session rejected" } })
+    server.update!(service_info: { "service_state" => "disconnected", "detail" => { "error" => "session rejected" } })
     server.disconnect!
 
     get mcp_server_path(server)
@@ -199,8 +201,10 @@ class McpServersControllerTest < ActionDispatch::IntegrationTest
   test "clicking the service state badge runs the probe and replaces the badge" do
     post sign_in_path, params: { email: @user.email, password: "password123" }
     server = mcp_server_for("hey")
-    original = Emcp::Servers::Hey::Server.instance_method(:emcp_service_info)
-    Emcp::Servers::Hey::Server.define_method(:emcp_service_info) { { connected: true, accounts: 1 } }
+    original_auth = Emcp::Servers::Hey::Server.instance_method(:fetch_auth_status)
+    original_info = Emcp::Servers::Hey::Server.instance_method(:emcp_service_info)
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status) { { authenticated: true } }
+    Emcp::Servers::Hey::Server.define_method(:emcp_service_info) { { accounts: 1 } }
 
     post service_state_mcp_server_path(server), as: :turbo_stream
 
@@ -208,9 +212,12 @@ class McpServersControllerTest < ActionDispatch::IntegrationTest
     assert_match(/connected/, response.body)
     assert_match(/turbo-stream/, response.body)
     assert server.reload.connected?
-    assert_equal true, server.service_info["connected"]
+    assert_equal "connected", server.service_info["service_state"]
+    assert_equal true, server.service_info["authenticated"]
+    assert_nil server.service_info["connected"]
   ensure
-    Emcp::Servers::Hey::Server.define_method(:emcp_service_info, original) if original
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status, original_auth) if original_auth
+    Emcp::Servers::Hey::Server.define_method(:emcp_service_info, original_info) if original_info
   end
 
   test "destroying a context returns to contexts" do

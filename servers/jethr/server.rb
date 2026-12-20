@@ -76,7 +76,13 @@ module Emcp
         def auth_status_cache_ttl = 120
 
         def emcp_service_info
-          fetch_auth_status
+          load_credentials!
+          company_id = required_company_id
+          probe = @client.probe(company_id: company_id)
+          {
+            company_id: company_id,
+            email: probe[:email],
+          }
         end
 
         def fetch_auth_status

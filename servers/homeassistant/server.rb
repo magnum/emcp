@@ -67,17 +67,20 @@ module Emcp
         def auth_status_cache_ttl = 120
 
         def emcp_service_info
-          fetch_auth_status
+          load_credentials!
+          raw = @client.run(@client.config_release, truncate: false)
+          {
+            server: Emcp.sanitize_env_value(ENV["HASS_SERVER"]),
+            version: parse_release_version(raw),
+          }
         end
 
         def fetch_auth_status
           load_credentials!
-          raw = @client.run(@client.config_release, truncate: false)
-          version = parse_release_version(raw)
+          @client.run(@client.config_release, truncate: false)
           {
             authenticated: true,
             server: Emcp.sanitize_env_value(ENV["HASS_SERVER"]),
-            version: version,
           }
         rescue StandardError => e
           {

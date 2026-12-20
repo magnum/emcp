@@ -77,7 +77,15 @@ module Emcp
         def auth_status_cache_ttl = 600
 
         def emcp_service_info
-          fetch_auth_status
+          load_credentials!
+          organization_id = Emcp.sanitize_env_value(ENV["TOGGLTRACK_ORGANIZATION_ID"])
+          workspace_id = Emcp.sanitize_env_value(ENV["TOGGLTRACK_WORKSPACE_ID"])
+          status = if workspace_id.empty?
+            probe_me(organization_id: organization_id, workspace_id: workspace_id)
+          else
+            probe_workspace(workspace_id, organization_id: organization_id)
+          end
+          status.except(:authenticated)
         end
 
         def fetch_auth_status

@@ -113,7 +113,16 @@ module Emcp
         def auth_status_cache_ttl = 120
 
         def emcp_service_info
-          fetch_auth_status
+          load_credentials!
+          replace_client! unless @client
+          info = @client.system_info
+          remember_device_id!
+          {
+            url: @client.base_url,
+            model: info["model"],
+            version: info["firmware_ver"] || info["version_string"] || info["version"],
+            device_token: @client.device_id.present?,
+          }
         end
 
         def fetch_auth_status

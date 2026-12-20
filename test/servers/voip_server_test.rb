@@ -47,6 +47,11 @@ class VoipServerTest < ActiveSupport::TestCase
     assert_match %r{\Awss?://}, status[:bridge_ws_url]
     assert_includes status[:bridge_ws_url], "/servers/voip/#{@server.id}/bridge_ws"
     assert_nil status[:error]
+
+    info = @server.emcp_service_info
+    assert_equal false, info[:bridge_connected]
+    assert_equal "bridge non collegato", info[:error]
+    assert_nil info[:authenticated]
   end
 
   test "list calls answers from the cache when the socket is down" do

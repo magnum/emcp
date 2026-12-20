@@ -10,7 +10,6 @@ module McpServer::AuthStatus
       return cached if cached
     end
 
-    # Previous per-server probe. The operational state is emcp_service_info.
     status = fetch_auth_status
     write_auth_status_cache(status, ttl)
     status

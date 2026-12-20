@@ -16,19 +16,10 @@ module McpServers
 
     def status
       @status = @server.auth_status(force: params[:refresh].present?)
-
-      respond_to do |format|
-        format.html do
-          render partial: "mcp_servers/auth_status_badge",
-                 locals: { server: @server, status: @status }
-        end
-        format.json do
-          render json: @status.merge(
-            server_id: @server.activity_log_code,
-            refreshed: params[:refresh].present?,
-          )
-        end
-      end
+      render json: @status.merge(
+        server_id: @server.activity_log_code,
+        refreshed: params[:refresh].present?,
+      )
     end
 
     def credentials

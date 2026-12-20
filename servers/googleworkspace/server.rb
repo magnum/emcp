@@ -103,7 +103,10 @@ module Emcp
         end
 
         def emcp_service_info
-          fetch_auth_status
+          {
+            project_id: ENV["GOOGLE_WORKSPACE_PROJECT_ID"],
+            credentials_file: ENV["GOOGLE_WORKSPACE_CLI_CREDENTIALS_FILE"],
+          }
         end
 
         def fetch_auth_status

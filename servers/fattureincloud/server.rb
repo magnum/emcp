@@ -114,7 +114,7 @@ module Emcp
         def auth_status_cache_ttl = 120
 
         def emcp_service_info
-          fetch_auth_status
+          { company_id: ENV["FATTUREINCLOUD_COMPANY_ID"] }
         end
 
         def fetch_auth_status

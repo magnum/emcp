@@ -125,7 +125,18 @@ module Emcp
           ]
         end
 
-        def emcp_service_info = fetch_auth_status
+        def emcp_service_info
+          load_credentials!
+          live = BridgeRegistry.snapshot(id)
+          info = {
+            bridge_connected: live.connected,
+            last_heartbeat_at: live.last_heartbeat_at&.iso8601,
+            routine_ready: webhook_url.present? && webhook_authorization.present? && callback_token.length >= 32,
+            allow_write: allow_write?,
+          }
+          info[:error] = "bridge non collegato" unless live.connected
+          info
+        end
 
         def fetch_auth_status
           load_credentials!

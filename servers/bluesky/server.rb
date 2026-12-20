@@ -74,7 +74,14 @@ module Emcp
         def auth_status_cache_ttl = 300
 
         def emcp_service_info
-          fetch_auth_status
+          load_credentials!
+          @client.ensure_session!
+          result = @client.get("com.atproto.server.getSession", raise_on_error: false)
+          body = result[:body].is_a?(Hash) ? result[:body] : {}
+          {
+            handle: body["handle"] || ENV["BLUESKY_HANDLE"],
+            did: body["did"] || ENV["BLUESKY_DID"],
+          }
         end
 
         def fetch_auth_status

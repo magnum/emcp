@@ -36,26 +36,36 @@ class ContextServerTest < ActiveSupport::TestCase
     assert_equal %w[context_list_servers context_get_server context_list_tools context_call_tool emcp_service_info], names
   end
 
-  test "emcp_service_info reports this context and a live connected flag" do
+  test "emcp_service_info reports this context and the live service state" do
     result = @context.call_tool("emcp_service_info", {})
     payload = JSON.parse(result.content.first[:text])
 
-    assert_equal true, payload["connected"]
+    assert_equal "connected", payload["service_state"]
+    assert_equal @context.reload.service_state, payload["service_state"]
+    assert_equal true, payload["authenticated"]
+    assert_equal @context.auth_status[:authenticated] == true, payload["authenticated"]
+    assert_equal "context", payload.dig("auth_info", "kind")
+    assert_nil payload["connected"]
     assert_equal @context.id, payload.dig("server", "id")
     assert_equal "context", payload.dig("server", "code")
     assert_equal @context.activity_log_code, payload.dig("server", "instance")
     assert_equal Emcp.public_url, payload.dig("emcp", "public_url")
     assert_equal true, payload.dig("detail", "active")
+    assert_nil payload.dig("detail", "authenticated")
+    assert_nil payload.dig("detail", "connected")
+    assert_nil payload.dig("detail", "service_state")
   end
 
-  test "list_servers reports auth and active flags" do
+  test "list_servers reports service state, authentication, and active flags" do
     listed = @context.list_proxied_servers
     hey = listed.find { |row| row[:code] == "hey" }
 
     assert_equal 2, listed.size
     assert_equal @hey.id, hey[:id]
     assert_equal @hey.activity_log_code, hey[:instance]
-    assert_includes %w[auth noauth], hey[:auth]
+    assert_includes %w[created connected disconnected], hey[:service_state]
+    assert_includes [ true, false ], hey[:authenticated]
+    assert_nil hey[:auth]
     assert_equal true, hey[:active]
   end
 

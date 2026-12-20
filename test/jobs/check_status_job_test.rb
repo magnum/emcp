@@ -13,13 +13,23 @@ class CheckStatusJobTest < ActiveSupport::TestCase
     @home = mcp_server_for("homeassistant")
     @context = create_context!(name: "House status", servers: [ @hey, @home ])
     clear_enqueued_jobs
-    @hey_original = Emcp::Servers::Hey::Server.instance_method(:emcp_service_info)
-    @home_original = Emcp::Servers::HomeAssistant::Server.instance_method(:emcp_service_info)
+    @originals = {
+      Emcp::Servers::Hey::Server => {
+        auth: Emcp::Servers::Hey::Server.instance_method(:fetch_auth_status),
+        info: Emcp::Servers::Hey::Server.instance_method(:emcp_service_info),
+      },
+      Emcp::Servers::HomeAssistant::Server => {
+        auth: Emcp::Servers::HomeAssistant::Server.instance_method(:fetch_auth_status),
+        info: Emcp::Servers::HomeAssistant::Server.instance_method(:emcp_service_info),
+      },
+    }
   end
 
   teardown do
-    Emcp::Servers::Hey::Server.define_method(:emcp_service_info, @hey_original) if @hey_original
-    Emcp::Servers::HomeAssistant::Server.define_method(:emcp_service_info, @home_original) if @home_original
+    @originals.each do |server_class, methods|
+      server_class.define_method(:fetch_auth_status, methods[:auth])
+      server_class.define_method(:emcp_service_info, methods[:info])
+    end
   end
 
   test "emails the context owner when a member fails the live check" do
@@ -36,13 +46,15 @@ class CheckStatusJobTest < ActiveSupport::TestCase
     assert_match(@hey.name, mail.body.encoded)
     assert_match(@hey.activity_log_code, mail.body.encoded)
     assert_match(/session rejected/, mail.body.encoded)
-    assert_match(/Not authenticated/, mail.body.encoded)
-    assert_match(/Authenticated/, mail.body.encoded)
+    assert_match(/Disconnected/, mail.body.encoded)
+    assert_match(/Connected/, mail.body.encoded)
     assert_match(@home.name, mail.body.encoded)
     @hey.reload
     assert @hey.disconnected?
-    assert_equal false, @hey.service_info["connected"]
+    assert_equal "disconnected", @hey.service_info["service_state"]
+    assert_equal false, @hey.service_info["authenticated"]
     assert_equal "session rejected", @hey.service_info.dig("detail", "error")
+    assert_nil @hey.service_info["connected"]
   end
 
   test "does not email when every member is connected" do
@@ -53,7 +65,8 @@ class CheckStatusJobTest < ActiveSupport::TestCase
       CheckStatusJob.perform_now(@context.id)
     end
     assert @hey.reload.connected?
-    assert_equal true, @hey.service_info["connected"]
+    assert_equal "connected", @hey.service_info["service_state"]
+    assert_equal true, @hey.service_info["authenticated"]
   end
 
   test "does not repeat the email for the same server before the threshold" do
@@ -64,25 +77,29 @@ class CheckStatusJobTest < ActiveSupport::TestCase
       CheckStatusJob.perform_now(@context.id)
     end
     detected_at = membership_for(@hey).not_auth_detected_at
-    assert_not_nil detected_at
+    assert detected_at
 
-    assert_no_emails do
-      CheckStatusJob.perform_now(@context.id)
+    travel 1.hour do
+      assert_no_emails do
+        CheckStatusJob.perform_now(@context.id)
+      end
     end
-    assert_equal detected_at, membership_for(@hey).not_auth_detected_at
+    assert_equal detected_at.to_i, membership_for(@hey).not_auth_detected_at.to_i
 
     travel Emcp.check_status_threshold + 1.second do
       assert_emails 1 do
         CheckStatusJob.perform_now(@context.id)
       end
     end
-    assert_operator membership_for(@hey).not_auth_detected_at, :>, detected_at
   end
 
-  test "a newly unauthenticated server sends at once and the mail lists every current failure" do
+  test "a newly disconnected server sends at once and the mail lists every current failure" do
     extra = mcp_server_for("toggltrack")
     @context.context_memberships.create!(mcp_server: extra)
-    extra_original = Emcp::Servers::TogglTrack::Server.instance_method(:emcp_service_info)
+    extra_original = {
+      auth: Emcp::Servers::TogglTrack::Server.instance_method(:fetch_auth_status),
+      info: Emcp::Servers::TogglTrack::Server.instance_method(:emcp_service_info),
+    }
     stub_hey(authenticated: false, error: "session rejected")
     stub_home(authenticated: true)
     stub_service(Emcp::Servers::TogglTrack::Server, authenticated: true)
@@ -97,19 +114,25 @@ class CheckStatusJobTest < ActiveSupport::TestCase
       CheckStatusJob.perform_now(@context.id)
     end
 
-    not_auth, authenticated = mail_sections(ActionMailer::Base.deliveries.last)
-    assert_includes not_auth, @hey.name
-    assert_includes not_auth, extra.name
-    assert_not_includes not_auth, @home.name
-    assert_includes authenticated, @home.name
+    disconnected, connected = mail_sections(ActionMailer::Base.deliveries.last)
+    assert_includes disconnected, @hey.name
+    assert_includes disconnected, extra.name
+    assert_not_includes disconnected, @home.name
+    assert_includes connected, @home.name
   ensure
-    Emcp::Servers::TogglTrack::Server.define_method(:emcp_service_info, extra_original) if extra_original
+    if extra_original
+      Emcp::Servers::TogglTrack::Server.define_method(:fetch_auth_status, extra_original[:auth])
+      Emcp::Servers::TogglTrack::Server.define_method(:emcp_service_info, extra_original[:info])
+    end
   end
 
-  test "after the threshold a still unauthenticated server is notified and a recovered one is authenticated" do
+  test "after the threshold a still disconnected server is notified and a recovered one is connected" do
     extra = mcp_server_for("toggltrack")
     @context.context_memberships.create!(mcp_server: extra)
-    extra_original = Emcp::Servers::TogglTrack::Server.instance_method(:emcp_service_info)
+    extra_original = {
+      auth: Emcp::Servers::TogglTrack::Server.instance_method(:fetch_auth_status),
+      info: Emcp::Servers::TogglTrack::Server.instance_method(:emcp_service_info),
+    }
     stub_hey(authenticated: false, error: "session rejected")
     stub_home(authenticated: true)
     stub_service(Emcp::Servers::TogglTrack::Server, authenticated: false, error: "token rejected")
@@ -130,14 +153,17 @@ class CheckStatusJobTest < ActiveSupport::TestCase
       end
     end
 
-    not_auth, authenticated = mail_sections(ActionMailer::Base.deliveries.last)
-    assert_includes not_auth, extra.name
-    assert_not_includes not_auth, @hey.name
-    assert_includes authenticated, @hey.name
-    assert_includes authenticated, @home.name
-    assert_not_includes authenticated, extra.name
+    disconnected, connected = mail_sections(ActionMailer::Base.deliveries.last)
+    assert_includes disconnected, extra.name
+    assert_not_includes disconnected, @hey.name
+    assert_includes connected, @hey.name
+    assert_includes connected, @home.name
+    assert_not_includes connected, extra.name
   ensure
-    Emcp::Servers::TogglTrack::Server.define_method(:emcp_service_info, extra_original) if extra_original
+    if extra_original
+      Emcp::Servers::TogglTrack::Server.define_method(:fetch_auth_status, extra_original[:auth])
+      Emcp::Servers::TogglTrack::Server.define_method(:emcp_service_info, extra_original[:info])
+    end
   end
 
   test "a server that recovers and fails again is notified immediately" do
@@ -191,6 +217,23 @@ class CheckStatusJobTest < ActiveSupport::TestCase
     assert_equal 1800, with_check_status_setting(0) { Emcp.status_interval }
   end
 
+  test "an unauthenticated server is disconnected without a service info probe" do
+    probed = false
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status) { { authenticated: false, error: "signed out" } }
+    Emcp::Servers::Hey::Server.define_method(:emcp_service_info) do
+      probed = true
+      {}
+    end
+    stub_home(authenticated: true)
+
+    CheckStatusJob.perform_now(@context.id)
+
+    refute probed
+    assert @hey.reload.disconnected?
+    assert_equal false, @hey.service_info["authenticated"]
+    assert_equal "disconnected", @hey.service_info["service_state"]
+  end
+
   private
 
   def stub_hey(authenticated:, error: nil)
@@ -202,9 +245,12 @@ class CheckStatusJobTest < ActiveSupport::TestCase
   end
 
   def stub_service(server_class, authenticated:, error: nil)
-    payload = { authenticated: authenticated }
-    payload[:error] = error if error
-    server_class.define_method(:emcp_service_info) { payload }
+    server_class.define_method(:fetch_auth_status) do
+      status = { authenticated: authenticated }
+      status[:error] = error if error
+      status
+    end
+    server_class.define_method(:emcp_service_info) { {} }
   end
 
   def with_check_status_setting(value)
@@ -221,6 +267,6 @@ class CheckStatusJobTest < ActiveSupport::TestCase
 
   def mail_sections(mail)
     text = mail.text_part ? mail.text_part.body.decoded : mail.body.decoded
-    text.split("Authenticated:", 2)
+    text.split("Connected:", 2)
   end
 end

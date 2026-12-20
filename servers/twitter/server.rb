@@ -107,7 +107,15 @@ module Emcp
         def auth_status_cache_ttl = 120
 
         def emcp_service_info
-          fetch_auth_status
+          load_credentials!
+          result = @client.get("/users/me", query: { "user.fields" => DEFAULT_USER_FIELDS }, raise_on_error: false)
+          body = result[:body].is_a?(Hash) ? result[:body] : {}
+          data = body["data"].is_a?(Hash) ? body["data"] : {}
+          {
+            username: data["username"],
+            name: data["name"],
+            id: data["id"],
+          }
         end
 
         def fetch_auth_status

@@ -308,13 +308,12 @@ class McpServer < ApplicationRecord
   def credential_env_keys = raise(NotImplementedError)
 
   # Required only for OAuth-provider servers (Twitter, Fatture in Cloud, …).
-  def service_info_report
-    raw = emcp_service_info
-    raw = {} unless raw.is_a?(Hash)
-    detail = raw.symbolize_keys
-    connected = detail.key?(:connected) ? detail[:connected] == true : detail[:authenticated] == true
+  def service_info_report(auth: nil, detail: nil)
+    auth = (auth || auth_status).to_h.symbolize_keys
     {
-      "connected" => connected,
+      "service_state" => service_state,
+      "authenticated" => auth[:authenticated] == true,
+      "auth_info" => auth.except(:authenticated).as_json,
       "server" => {
         "id" => id,
         "code" => code,
@@ -327,22 +326,30 @@ class McpServer < ApplicationRecord
         "version" => Emcp.release_tag.presence || Emcp::VERSION,
         "commit" => Emcp.release_commit,
       },
-      "detail" => detail.except(:connected).as_json,
+      "detail" => service_info_detail(detail).as_json,
     }
   end
 
   def record_service_probe!
     report = persist_service_probe!
-    report["connected"] == true ? nil : service_probe_failure(report)
+    connected? ? nil : service_probe_failure(report)
   end
 
   def persist_service_probe!
-    report = service_info_report
-    apply_service_report!(report)
+    auth = auth_status(force: true).to_h.symbolize_keys
+    detail = probe_service_detail(auth)
+    apply_probe_state!(auth, detail)
+    report = service_info_report(auth: auth, detail: detail)
+    self.service_info = report
+    save!
     report
   rescue StandardError => e
-    report = { "connected" => false, "detail" => { "error" => e.message } }
-    apply_service_report!(report)
+    disconnect if may_disconnect?
+    auth = { authenticated: false, error: e.message }
+    detail = { error: e.message }
+    report = service_info_report(auth: auth, detail: detail)
+    self.service_info = report
+    save!
     report
   end
 
@@ -393,13 +400,38 @@ class McpServer < ApplicationRecord
 
   private
 
-  def apply_service_report!(report)
-    self.service_info = report
-    if report["connected"] == true
+  def probe_service_detail(auth)
+    unless auth[:authenticated] == true
+      return { error: auth[:error] }.compact
+    end
+
+    raw = emcp_service_info
+    raw = {} unless raw.is_a?(Hash)
+    service_info_detail(raw)
+  rescue StandardError => e
+    { error: e.message }
+  end
+
+  def apply_probe_state!(auth, detail)
+    if auth[:authenticated] == true && detail[:error].blank?
       connect if may_connect?
     else
       disconnect if may_disconnect?
     end
+  end
+
+  def service_info_detail(detail)
+    raw = detail.nil? ? probe_service_detail(auth_status.to_h.symbolize_keys) : detail
+    raw = {} unless raw.is_a?(Hash)
+    raw.symbolize_keys.except(:authenticated, :connected, :service_state)
+  end
+
+  def record_auth_failure!(message)
+    invalidate_auth_status!
+    disconnect if may_disconnect?
+    auth = auth_status(force: true).to_h.symbolize_keys
+    detail = { error: message.presence || auth[:error] }.compact
+    self.service_info = service_info_report(auth: auth, detail: detail)
     save!
   end
 
@@ -408,7 +440,7 @@ class McpServer < ApplicationRecord
       id: id,
       name: name,
       instance: activity_log_code,
-      error: report.dig("detail", "error") || report["error"],
+      error: report.dig("detail", "error") || report.dig("auth_info", "error") || report["error"],
     }
   end
 

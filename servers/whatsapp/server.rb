@@ -73,7 +73,16 @@ module Emcp
         def auth_status_cache_ttl = 0
 
         def emcp_service_info
-          fetch_auth_status(start_bridge: false)
+          status = fetch_auth_status(start_bridge: false)
+          connected = status[:connected] == true
+          info = {
+            bridge_connected: connected,
+            logged_in: status[:logged_in],
+            jid: status[:jid],
+            push_name: status[:push_name],
+          }.compact
+          info[:error] = status[:error].presence || "WhatsApp bridge is not connected" unless connected
+          info
         end
 
         def fetch_auth_status(start_bridge: true)
@@ -252,7 +261,7 @@ module Emcp
           logged_in = truthy?(body["logged_in"])
           connected = truthy?(body["connected"])
           {
-            authenticated: logged_in && connected,
+            authenticated: logged_in,
             connected: connected,
             logged_in: logged_in,
             pairing: truthy?(body["pairing"]),

@@ -18,34 +18,44 @@ class HeyServerTest < ActiveSupport::TestCase
     assert_equal "keyring", status[:source]
   end
 
-  test "emcp_service_info treats a live account list as connected" do
+  test "emcp_service_info reports a live account list" do
     client = @server.instance_variable_get(:@client)
     client.define_singleton_method(:run) { |*_, **_| '[{"id":1},{"id":2}]' }
 
     info = @server.emcp_service_info
 
-    assert_equal true, info[:connected]
+    assert_nil info[:connected]
+    assert_nil info[:authenticated]
     assert_equal 2, info[:accounts]
   end
 
-  test "emcp_service_info is not connected when the account list fails" do
+  test "emcp_service_info reports the error when the account list fails" do
     client = @server.instance_variable_get(:@client)
     client.define_singleton_method(:run) { |*_, **_| raise "not authenticated" }
 
     info = @server.emcp_service_info
 
-    assert_equal false, info[:connected]
+    assert_nil info[:connected]
     assert_includes info[:error], "not authenticated"
   end
 
   test "emcp_service_info tool stores a failed live check" do
     client = @server.instance_variable_get(:@client)
     client.define_singleton_method(:run) { |*_, **_| raise "not authenticated" }
+    @server.define_singleton_method(:fetch_auth_status) { { authenticated: true, source: "keyring" } }
 
     result = @server.call_tool("emcp_service_info", {})
     payload = JSON.parse(result.content.first[:text])
 
-    assert_equal false, payload["connected"]
+    assert_equal "disconnected", payload["service_state"]
+    assert_equal @server.service_state, payload["service_state"]
+    assert_equal true, payload["authenticated"]
+    assert_equal @server.auth_status[:authenticated] == true, payload["authenticated"]
+    assert_equal "keyring", payload.dig("auth_info", "source")
+    assert_nil payload["connected"]
+    assert_nil payload.dig("detail", "authenticated")
+    assert_nil payload.dig("detail", "connected")
+    assert_nil payload.dig("detail", "service_state")
     assert_includes payload.dig("detail", "error"), "not authenticated"
     assert @server.reload.disconnected?
   end
@@ -61,7 +71,7 @@ class HeyServerTest < ActiveSupport::TestCase
     assert_includes result.content.first[:text], "not authenticated"
     @server.reload
     assert @server.disconnected?
-    assert_equal false, @server.service_info["connected"]
+    assert_equal "disconnected", @server.service_info["service_state"]
     assert_equal "not authenticated", @server.service_info.dig("detail", "error")
   end
 

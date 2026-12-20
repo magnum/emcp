@@ -9,7 +9,7 @@ class CheckStatusJob < ApplicationJob
     context = McpServer.contexts.find_by(id: context_id)
     return unless context
 
-    notify_unauthenticated(context)
+    notify_disconnected(context)
   ensure
     self.class.schedule_next(context_id, except_job_id: job_id)
   end
@@ -59,7 +59,7 @@ class CheckStatusJob < ApplicationJob
 
   private
 
-  def notify_unauthenticated(context)
+  def notify_disconnected(context)
     rows = context.context_memberships.includes(:mcp_server).map { |membership| probe_membership(membership) }
     context.record_service_probe!
     failures = rows.reject { |row| row[:connected] }
@@ -68,7 +68,7 @@ class CheckStatusJob < ApplicationJob
     due = failures.select { |row| not_auth_due?(row[:membership]) }
     return if due.empty?
 
-    ContextStatusMailer.unauthenticated(context, failures, healthy).deliver_now
+    ContextStatusMailer.disconnected(context, failures, healthy).deliver_now
     remember_not_auth_detections!(due)
   rescue StandardError => e
     Rails.logger.error("[check_status] context #{context.id}: #{e.class}: #{e.message}")
@@ -77,13 +77,14 @@ class CheckStatusJob < ApplicationJob
   def probe_membership(membership)
     server = membership.mcp_server
     failure = server.record_service_probe!
+    server.reload
     {
       id: server.id,
       name: server.name,
       instance: server.activity_log_code,
       paused: !membership.active?,
       error: failure && failure[:error],
-      connected: failure.nil?,
+      connected: server.connected?,
       membership: membership
     }
   end

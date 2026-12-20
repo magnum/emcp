@@ -115,7 +115,13 @@ module Emcp
         def auth_status_cache_ttl = 30
 
         def emcp_service_info
-          fetch_auth_status
+          load_credentials!
+          status = @client.status
+          {
+            url: public_endpoint,
+            tools: status["tools"],
+            server: status["server"],
+          }
         end
 
         def fetch_auth_status

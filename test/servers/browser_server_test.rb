@@ -135,6 +135,22 @@ class BrowserServerTest < ActiveSupport::TestCase
     assert_equal "\"EDMA\"", client.call("browser_eval_readonly", { "expression" => "document.title" })["value"]
   end
 
+  test "service info reports the extension link separately from pairing" do
+    refute @server.fetch_auth_status[:authenticated]
+    info = @server.emcp_service_info
+    refute info[:extension_connected]
+    assert_equal "extension offline", info[:error]
+    assert_nil info[:authenticated]
+    assert_nil info[:connected]
+
+    assert @server.apply_credentials("browser_allowed_origins" => "https://edma.example.it")
+    @server.mark_paired!
+    assert @server.fetch_auth_status[:authenticated]
+    offline = @server.emcp_service_info
+    refute offline[:extension_connected]
+    assert_equal "extension offline", offline[:error]
+  end
+
   test "auth settings are stored on the instance" do
     @server.update!(allow_write: false)
     assert @server.apply_credentials(

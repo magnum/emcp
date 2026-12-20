@@ -83,7 +83,11 @@ module Emcp
         end
 
         def emcp_service_info
-          fetch_auth_status
+          @client.run(@client.me, truncate: false)
+          {
+            account_id: ENV["BASECAMP_ACCOUNT_ID"],
+            credentials_file: cli_credentials_present?,
+          }
         end
 
         def fetch_auth_status

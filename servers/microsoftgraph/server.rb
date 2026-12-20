@@ -113,7 +113,13 @@ module Emcp
         def auth_status_cache_ttl = 120
 
         def emcp_service_info
-          fetch_auth_status
+          result = @client.get("/me", query: { "$select" => "id,displayName,userPrincipalName" })
+          body = result[:body].is_a?(Hash) ? result[:body] : {}
+          {
+            display_name: body["displayName"],
+            user_principal_name: body["userPrincipalName"],
+            site_id: Emcp.sanitize_env_value(ENV["MICROSOFTGRAPH_SITE_ID"]),
+          }
         end
 
         def fetch_auth_status

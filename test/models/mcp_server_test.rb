@@ -127,6 +127,76 @@ class McpServerTest < ActiveSupport::TestCase
     end
   end
 
+  test "service info copies service_state and auth_status as first-level keys" do
+    server = mcp_server_for("hey")
+    original_auth = Emcp::Servers::Hey::Server.instance_method(:fetch_auth_status)
+    original_info = Emcp::Servers::Hey::Server.instance_method(:emcp_service_info)
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status) { { authenticated: true, source: "keyring" } }
+    Emcp::Servers::Hey::Server.define_method(:emcp_service_info) do
+      { accounts: 2, authenticated: true, connected: true, service_state: "connected" }
+    end
+
+    payload = server.persist_service_probe!
+    auth = server.auth_status
+
+    assert_equal %w[service_state authenticated auth_info server emcp detail], payload.keys
+    assert_equal server.reload.service_state, payload["service_state"]
+    assert_equal auth[:authenticated] == true, payload["authenticated"]
+    assert_equal "keyring", payload.dig("auth_info", "source")
+    assert_nil payload["connected"]
+    assert_nil payload.dig("detail", "authenticated")
+    assert_nil payload.dig("detail", "connected")
+    assert_nil payload.dig("detail", "service_state")
+    assert_equal 2, payload.dig("detail", "accounts")
+    assert server.connected?
+  ensure
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status, original_auth) if original_auth
+    Emcp::Servers::Hey::Server.define_method(:emcp_service_info, original_info) if original_info
+  end
+
+  test "an unauthenticated server is disconnected without a service info probe" do
+    server = mcp_server_for("hey")
+    original_auth = Emcp::Servers::Hey::Server.instance_method(:fetch_auth_status)
+    original_info = Emcp::Servers::Hey::Server.instance_method(:emcp_service_info)
+    probed = false
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status) { { authenticated: false, error: "signed out" } }
+    Emcp::Servers::Hey::Server.define_method(:emcp_service_info) do
+      probed = true
+      { accounts: 1 }
+    end
+
+    payload = server.persist_service_probe!
+
+    refute probed
+    assert server.reload.disconnected?
+    assert_equal "disconnected", payload["service_state"]
+    assert_equal false, payload["authenticated"]
+    assert_equal "signed out", payload.dig("auth_info", "error")
+    assert_equal "signed out", payload.dig("detail", "error")
+    assert_nil payload["connected"]
+  ensure
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status, original_auth) if original_auth
+    Emcp::Servers::Hey::Server.define_method(:emcp_service_info, original_info) if original_info
+  end
+
+  test "an authenticated server disconnects when the live service info fails" do
+    server = mcp_server_for("hey")
+    original_auth = Emcp::Servers::Hey::Server.instance_method(:fetch_auth_status)
+    original_info = Emcp::Servers::Hey::Server.instance_method(:emcp_service_info)
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status) { { authenticated: true, source: "keyring" } }
+    Emcp::Servers::Hey::Server.define_method(:emcp_service_info) { { error: "accounts unavailable" } }
+
+    payload = server.persist_service_probe!
+
+    assert server.reload.disconnected?
+    assert_equal "disconnected", payload["service_state"]
+    assert_equal true, payload["authenticated"]
+    assert_equal "accounts unavailable", payload.dig("detail", "error")
+  ensure
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status, original_auth) if original_auth
+    Emcp::Servers::Hey::Server.define_method(:emcp_service_info, original_info) if original_info
+  end
+
   test "unimplemented contract methods raise NotImplementedError" do
     server = Class.new(McpServer).allocate
 

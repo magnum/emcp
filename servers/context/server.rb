@@ -38,17 +38,16 @@ module Emcp
         end
 
         def emcp_service_info
-          fetch_auth_status
-        end
-
-        def fetch_auth_status
           {
-            authenticated: true,
             kind: "context",
             active: active?,
             proxied: context_memberships.count,
             proxied_active: context_memberships.active.count,
           }
+        end
+
+        def fetch_auth_status
+          { authenticated: true, kind: "context" }
         end
 
         def apply_credentials(_params) = true
@@ -65,12 +64,12 @@ module Emcp
         def configure_tools
           define_tool(
             name: "context_list_servers",
-            description: "List MCP servers proxied by this context (id, auth, active, name).",
+            description: "List MCP servers proxied by this context (id, service_state, authenticated, active, name).",
           ) { api_response { list_proxied_servers } }
 
           define_tool(
             name: "context_get_server",
-            description: "Details for one proxied MCP: auth/noauth, active, name, tools count.",
+            description: "Details for one proxied MCP: service_state, authenticated, active, name, tools count.",
             properties: { server: string_prop("Proxied server id, instance id (hey-12), or type code") },
             required: %w[server],
           ) { |server:| api_response { proxied_details(server) } }

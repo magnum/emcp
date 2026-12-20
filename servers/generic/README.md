@@ -46,7 +46,7 @@ Refresh uses `grant_type=refresh_token` with the same `resource` (RFC 8707) and 
 
 If the token endpoint returns `invalid_grant`, or no refresh token was ever issued, the instance is marked as needing a new OAuth login. Transient token-endpoint failures (network, 5xx) keep the stored tokens and do not flip the instance to unauthenticated.
 
-`emcp_service_info` includes `token_expires_at`, `has_refresh_token`, `last_refresh_at`, and `last_refresh_error`.
+`auth_status` includes `token_expires_at`, `has_refresh_token`, `last_refresh_at`, and `last_refresh_error`.
 
 ### Tools
 

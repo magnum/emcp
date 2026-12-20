@@ -1,6 +1,6 @@
 <p><strong><%= @context.name %></strong></p>
 
-<p>Not authenticated:</p>
+<p>Disconnected:</p>
 <ul>
   <% @failures.each do |server| %>
     <li>
@@ -11,7 +11,7 @@
   <% end %>
 </ul>
 
-<p>Authenticated:</p>
+<p>Connected:</p>
 <% if @healthy.empty? %>
   <p>none</p>
 <% else %>
