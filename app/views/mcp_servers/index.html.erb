@@ -83,7 +83,7 @@
   <% if @servers.empty? %>
     <p class="py-9 text-stone-600 dark:text-zinc-400">No servers match these filters. Create one to get a dedicated MCP URL.</p>
   <% else %>
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-controller="service-check">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2" data-controller="service-check">
       <% @servers.each do |server| %>
         <%= render "shared/catalog_card", server: server %>
       <% end %>

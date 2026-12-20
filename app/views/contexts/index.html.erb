@@ -47,7 +47,7 @@
   <% if @contexts.empty? %>
     <p class="py-9 text-stone-600 dark:text-zinc-400">No contexts yet. Create one to bundle servers behind a single MCP URL.</p>
   <% else %>
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
       <% @contexts.each do |context| %>
         <%= render "shared/catalog_card", server: context %>
       <% end %>
