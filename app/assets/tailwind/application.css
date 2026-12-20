@@ -192,7 +192,7 @@ html.theme-transition::view-transition-new(root) {
     #000 calc(var(--vt-r) * 0.6),
     transparent var(--vt-r)
   );
-  animation: 0.7s cubic-bezier(0.65, 0, 0.35, 1) forwards theme-reveal;
+  animation: 0.45s cubic-bezier(0.65, 0, 0.35, 1) forwards theme-reveal;
 }
 
 @media (prefers-reduced-motion: reduce) {
