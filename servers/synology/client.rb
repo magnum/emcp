@@ -382,11 +382,12 @@ module Emcp
             uri.host,
             uri.port,
             use_ssl: uri.scheme == "https",
+            verify_mode: verify_ssl? ? OpenSSL::SSL::VERIFY_PEER : OpenSSL::SSL::VERIFY_NONE,
+            verify_hostname: verify_ssl?,
             open_timeout: timeout,
             read_timeout: timeout,
             write_timeout: timeout,
           ) do |http|
-            http.verify_mode = verify_ssl? ? OpenSSL::SSL::VERIFY_PEER : OpenSSL::SSL::VERIFY_NONE
             response = http.request(request)
             {
               status: response.code.to_i,

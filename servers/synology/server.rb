@@ -89,7 +89,7 @@ module Emcp
               name: "synology_verify_ssl",
               label: "Verify TLS certificate",
               type: "checkbox",
-              help: "Off trusts the NAS certificate. On requires a certificate this host already trusts.",
+              help: "Off accepts the NAS certificate, including a self-signed certificate on the local address. On requires a certificate this host already trusts.",
               value: -> { verify_ssl? ? "true" : "false" },
               env: "SYNOLOGY_VERIFY_SSL",
             },

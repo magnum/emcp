@@ -2,6 +2,8 @@
 
 require "test_helper"
 require "json"
+require "openssl"
+require "socket"
 require "uri"
 
 class SynologyClientTest < ActiveSupport::TestCase
@@ -23,6 +25,27 @@ class SynologyClientTest < ActiveSupport::TestCase
     assert_equal "http://nas.local:5000", Emcp::Servers::Synology::Client.normalize_url("nas.local:5000")
     assert_equal "https://nas.local:5001", Emcp::Servers::Synology::Client.normalize_url("nas.local:5001")
     assert_equal "https://nas.local:5001", Emcp::Servers::Synology::Client.normalize_url("https://admin:pw@nas.local:5001/web")
+  end
+
+  test "a local https address logs in when certificate verification is off" do
+    with_mismatched_tls_nas do |port|
+      ENV["SYNOLOGY_URL"] = "https://127.0.0.1:#{port}"
+      ENV["SYNOLOGY_VERIFY_SSL"] = "false"
+      client = Emcp::Servers::Synology::Client.new(sleeper: ->(_seconds) {})
+
+      assert_equal "DS920+", client.system_info["model"]
+    end
+  end
+
+  test "certificate verification rejects a NAS certificate for another host" do
+    with_mismatched_tls_nas do |port|
+      ENV["SYNOLOGY_URL"] = "https://127.0.0.1:#{port}"
+      ENV["SYNOLOGY_VERIFY_SSL"] = "true"
+      client = Emcp::Servers::Synology::Client.new(sleeper: ->(_seconds) {})
+
+      error = assert_raises(Emcp::Servers::Synology::Error) { client.system_info }
+      assert_match(/certificate|hostname/i, error.message)
+    end
   end
 
   test "login posts the password and keeps it out of the url" do
@@ -300,6 +323,72 @@ class SynologyClientTest < ActiveSupport::TestCase
   end
 
   private
+
+  def with_mismatched_tls_nas
+    key = OpenSSL::PKey::RSA.new(2048)
+    cert = OpenSSL::X509::Certificate.new
+    cert.version = 2
+    cert.serial = 1
+    cert.subject = OpenSSL::X509::Name.parse("/CN=synology-nas")
+    cert.issuer = cert.subject
+    cert.public_key = key.public_key
+    cert.not_before = Time.now - 60
+    cert.not_after = Time.now + 3600
+    cert.sign(key, OpenSSL::Digest.new("SHA256"))
+
+    tcp = TCPServer.new("127.0.0.1", 0)
+    context = OpenSSL::SSL::SSLContext.new
+    context.cert = cert
+    context.key = key
+    ssl = OpenSSL::SSL::SSLServer.new(tcp, context)
+    thread = Thread.new do
+      loop do
+        socket = ssl.accept
+        serve_synology_tls_request(socket)
+      rescue OpenSSL::SSL::SSLError, IOError, Errno::EPIPE, Errno::ECONNRESET
+        nil
+      end
+    rescue IOError, Errno::EBADF
+      nil
+    end
+
+    yield tcp.addr[1]
+  ensure
+    tcp&.close
+    thread&.kill
+    thread&.join(1)
+  end
+
+  def serve_synology_tls_request(socket)
+    request = socket.gets.to_s
+    headers = {}
+    while (line = socket.gets)
+      break if line == "\r\n"
+
+      name, value = line.split(":", 2)
+      headers[name.to_s.downcase] = value.to_s.strip
+    end
+    length = headers["content-length"].to_i
+    body = length.positive? ? socket.read(length).to_s : ""
+    payload = synology_tls_payload(request, body)
+    socket.write("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: #{payload.bytesize}\r\nConnection: close\r\n\r\n#{payload}")
+  ensure
+    socket&.close
+  end
+
+  def synology_tls_payload(request, body)
+    target = request.split[1].to_s
+    values = URI.decode_www_form(URI.parse(target).query.to_s).to_h.merge(URI.decode_www_form(body).to_h)
+    if target.include?("auth.cgi") && values["method"] == "login"
+      JSON.generate(session_body)
+    elsif values["api"] == "SYNO.API.Info"
+      JSON.generate("success" => false, "error" => { "code" => 102 })
+    else
+      JSON.generate(system_body)
+    end
+  rescue URI::InvalidURIError, ArgumentError
+    JSON.generate("success" => false, "error" => { "code" => 100 })
+  end
 
   def session_body(sid = "SID-1", did: nil)
     data = { "sid" => sid, "synotoken" => "TOK" }
