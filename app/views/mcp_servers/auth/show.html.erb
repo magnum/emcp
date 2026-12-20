@@ -117,6 +117,7 @@
 
 <%= form_with url: auth_credentials_mcp_server_path(@server), method: :post,
       local: true,
+      html: { id: "server-auth-credentials" },
       data: (oauth_enabled ? { turbo: false } : {}),
       class: "mt-10 space-y-4" do %>
   <% fields.each do |field| %>
@@ -208,24 +209,28 @@
 
   <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
     <%= submit_tag save_label, class: "btn-emcp-solid", name: "commit", value: save_label %>
-    <% if oauth_enabled %>
-      <%= submit_tag oauth_label,
-            class: "btn-emcp-outline",
-            name: "commit",
-            value: oauth_label,
-            formaction: provider_oauth_mcp_server_path(@server),
-            formmethod: "post",
-            data: { turbo: false } %>
-    <% end %>
   </div>
-  <% if oauth_enabled %>
-    <p class=" text-stone-600">
-      <span class="font-semibold"><%= save_label %></span> stores the fields above.
-      <span class="font-semibold"><%= oauth_label %></span> uses those same field values
-      <%= oauth_app_names.any? ? "(including provider app credentials)" : "(including the MCP URL)" %>
-      and starts the provider login — no separate save step required.
-    </p>
+<% end %>
+
+<% if oauth_enabled %>
+  <%= form_with url: provider_oauth_mcp_server_path(@server), method: :post,
+        local: true,
+        html: { id: "server-auth-oauth" },
+        data: {
+          turbo: false,
+          controller: "oauth-fields",
+          action: "submit->oauth-fields#copy",
+          oauth_fields_source_value: "#server-auth-credentials",
+        },
+        class: "mt-3" do %>
+    <%= submit_tag oauth_label, class: "btn-emcp-outline", name: "commit", value: oauth_label %>
   <% end %>
+  <p class="mt-3 text-stone-600">
+    <span class="font-semibold"><%= save_label %></span> stores the fields above.
+    <span class="font-semibold"><%= oauth_label %></span> uses those same field values
+    <%= oauth_app_names.any? ? "(including provider app credentials)" : "(including the MCP URL)" %>
+    and starts the provider login — no separate save step required.
+  </p>
 <% end %>
 
 <div class="mt-10 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">

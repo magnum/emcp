@@ -66,7 +66,45 @@ class McpServers::AuthControllerTest < ActionDispatch::IntegrationTest
     assert refresh_at, "expected Refresh tools"
     assert_operator save_at, :<, oauth_at, "Save credentials should appear before Connect with OAuth"
     assert_operator oauth_at, :<, refresh_at, "Connect with OAuth should appear before Refresh tools"
-    assert_select "input[type=submit][value='Connect with OAuth'][formaction=?]",
-                  provider_oauth_mcp_server_path(server)
+    assert_select "form#server-auth-oauth[action=?]", provider_oauth_mcp_server_path(server)
+    assert_select "form#server-auth-oauth input[type=submit][value='Connect with OAuth']"
+    assert_select "input[type=submit][value='Connect with OAuth'][formaction]", count: 0
+  end
+
+  test "connect with oauth accepts the csrf token issued for its own form" do
+    previous = ActionController::Base.allow_forgery_protection
+    ActionController::Base.allow_forgery_protection = true
+
+    server = mcp_server_for("generic")
+    McpServerType.where(code: "generic").update_all(oauth_token_retrieval: true)
+    get auth_mcp_server_path(server)
+    assert_response :success
+
+    token = css_select("form#server-auth-oauth input[name=authenticity_token]").first["value"]
+    original_call = Emcp::Servers::Generic::Server.instance_method(:oauth_call)
+    original_prepare = Emcp::Servers::Generic::Server.instance_method(:prepare_provider_oauth!)
+    Emcp::Servers::Generic::Server.define_method(:prepare_provider_oauth!) { |_params| true }
+    Emcp::Servers::Generic::Server.define_method(:oauth_call) do |callback_url:, state:|
+      {
+        authorization_url: "https://auth.example/authorize?state=#{state}",
+        code_verifier: "verifier",
+        client_id: "client",
+        resource: "https://mcp.example",
+        token_endpoint: "https://auth.example/token",
+      }
+    end
+
+    post provider_oauth_mcp_server_path(server), params: {
+      authenticity_token: token,
+      generic_url: "https://mcp.forecaster.biz",
+      commit: "Connect with OAuth",
+    }
+
+    assert_response :redirect
+    assert_match %r{\Ahttps://auth\.example/authorize}, response.redirect_url
+  ensure
+    ActionController::Base.allow_forgery_protection = previous
+    Emcp::Servers::Generic::Server.define_method(:oauth_call, original_call) if original_call
+    Emcp::Servers::Generic::Server.define_method(:prepare_provider_oauth!, original_prepare) if original_prepare
   end
 end
