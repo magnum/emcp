@@ -160,3 +160,45 @@ body {
 .legal-content code {
   @apply rounded bg-gray-100 px-1 py-0.5  dark:bg-zinc-800;
 }
+
+/* Theme switch: the new colors spread from the center with a soft edge. */
+@property --vt-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes theme-reveal {
+  0% { --vt-r: 0px; }
+  to { --vt-r: calc(var(--vt-max, 150vmax) * 1.7); }
+}
+
+@keyframes theme-fade {
+  0% { opacity: 0; }
+}
+
+html.theme-transition::view-transition-old(root) {
+  animation: none;
+}
+
+html.theme-transition::view-transition-new(root) {
+  -webkit-mask-image: radial-gradient(
+    circle at var(--vt-x, 50%) var(--vt-y, 50%),
+    #000 calc(var(--vt-r) * 0.6),
+    transparent var(--vt-r)
+  );
+  mask-image: radial-gradient(
+    circle at var(--vt-x, 50%) var(--vt-y, 50%),
+    #000 calc(var(--vt-r) * 0.6),
+    transparent var(--vt-r)
+  );
+  animation: 0.7s cubic-bezier(0.65, 0, 0.35, 1) forwards theme-reveal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.theme-transition::view-transition-new(root) {
+    animation: 0.2s ease-out theme-fade;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
