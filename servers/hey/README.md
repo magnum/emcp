@@ -14,13 +14,14 @@ Operator UI: `/servers/<id>/auth`
 
 ## Credentials (recommended: CLI credentials file)
 
-Importing `credentials.json` lets the HEY CLI refresh OAuth tokens on the server. A pasted access token alone expires in about two weeks and cannot be renewed.
+On your local computer, sign in to HEY in the browser, then import the credentials file that contains both the access token and the refresh token. A pasted access token alone expires in about two weeks and cannot be renewed.
 
-1. On a trusted machine, sign in with a dedicated HOME so the server gets its own install: `mkdir -p "$HOME/hey-emcp" && HOME="$HOME/hey-emcp" HEY_NO_KEYRING=1 hey auth login`
-2. Paste `credentials.json` and `install_id` from that HOME into `/servers/<id>/auth`.
+1. On your local computer, run: `mkdir -p "$HOME/hey-emcp" && HOME="$HOME/hey-emcp" HEY_NO_KEYRING=1 hey auth login`  
+   The command opens the browser. Sign in to HEY there. The separate folder keeps this server session apart from the HEY login already stored on the computer.
+2. Copy `credentials.json` (access token + refresh token) and `install_id` from that login, then paste them into `/servers/<id>/auth`.
 3. Save credentials. EmCP schedules a weekly `hey auth refresh` when the credentials file has a refresh token.
 
-**Fallback:** paste only `hey auth token --quiet`. That works until the access token expires.
+**Fallback:** paste only `hey auth token --quiet`. That copies the access token without the refresh token, so HEY expires in about two weeks and you must authenticate again.
 
 Do not copy the laptop Keychain session onto the server. HEY binds a refresh token to the install id and revokes it if another install presents it.
 

@@ -47,20 +47,20 @@ module Emcp
         def auth_help_content
           {
             title: "Get HEY credentials",
-            description: "Prefer a file-backed OAuth login so EmCP can refresh the session. " \
-                         "A pasted access token alone expires in about two weeks and cannot be renewed.",
+            description: "On your local computer, sign in to HEY in the browser, then paste the credentials file that contains both the access token and the refresh token. " \
+                         "If you paste only an access token, HEY expires in about two weeks and you must authenticate again.",
             steps: [
-              "On a trusted computer, sign in with a dedicated HOME so this server gets its own install. Do not reuse the laptop Keychain session.",
-              "Paste credentials.json and the install_id from that login.",
-              "Optional fallback: paste only `hey auth token --quiet`. That works until the access token expires.",
+              "On your local computer, open Terminal and run the login command below. It opens the browser: sign in to HEY there. The command uses a separate folder so this server gets its own session, without touching the HEY login already stored on this computer.",
+              "When the browser login finishes, run the two copy commands below. credentials.json contains both the access token and the refresh token.",
+              "Paste credentials.json and the install id into the fields below, then save. EmCP can then refresh HEY automatically.",
+              "Do not paste only `hey auth token --quiet`. That copies the access token alone, without the refresh token, and the server will ask you to authenticate again in about two weeks.",
             ],
             commands: [
-              { label: "Login (file-backed, dedicated HOME)", value: 'mkdir -p "$HOME/hey-emcp" && HOME="$HOME/hey-emcp" HEY_NO_KEYRING=1 hey auth login' },
-              { label: "Show credentials file", value: 'cat "$HOME/hey-emcp/.config/hey-cli/credentials.json"' },
-              { label: "Show install id", value: 'cat "$HOME/hey-emcp/.config/hey-cli/install_id"' },
-              { label: "Copy access token only", value: "hey auth token --quiet" },
+              { label: "1. Login on this computer (opens the browser)", value: 'mkdir -p "$HOME/hey-emcp" && HOME="$HOME/hey-emcp" HEY_NO_KEYRING=1 hey auth login' },
+              { label: "2. Copy credentials.json (access token + refresh token)", value: 'cat "$HOME/hey-emcp/.config/hey-cli/credentials.json"' },
+              { label: "3. Copy install id", value: 'cat "$HOME/hey-emcp/.config/hey-cli/install_id"' },
             ],
-            note: "Treat credentials.json as a secret. HEY revokes a refresh token if another install presents it.",
+            note: "Treat credentials.json as a secret. Do not copy the HEY session already stored in this computer's Keychain onto the server.",
           }
         end
 
@@ -68,24 +68,24 @@ module Emcp
           [
             {
               name: "hey_credentials_json",
-              label: "CLI credentials.json (recommended)",
+              label: "CLI credentials.json (access token + refresh token)",
               type: "textarea",
               required: false,
-              help: "Paste the full credentials.json from a file-backed `HEY_NO_KEYRING=1 hey auth login`. Enables token refresh. Leave blank to keep the file already on the server.",
+              help: "Paste the full credentials.json from the browser login above. It must include the refresh token. Leave blank to keep the file already on the server.",
             },
             {
               name: "hey_install_id",
               label: "CLI install id",
               type: "text",
               required: false,
-              help: "Contents of install_id from the same login. Required when importing credentials.json.",
+              help: "Paste the install id from the same browser login. Required when importing credentials.json.",
             },
             {
               name: "hey_token",
-              label: "HEY token (fallback)",
+              label: "HEY access token only (expires in about two weeks)",
               type: "password",
               required: false,
-              help: "Only if you are not importing credentials.json. Paste the output of: hey auth token --quiet",
+              help: "Last resort, and only if you are not importing credentials.json. This access token has no refresh token, so HEY expires in about two weeks.",
               value: -> { current_hey_token },
             },
           ]

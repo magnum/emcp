@@ -108,6 +108,17 @@ class HeyServerTest < ActiveSupport::TestCase
     assert_equal "signed out", @server.service_info.dig("detail", "error")
   end
 
+  test "auth help tells the operator to import both tokens from a local browser login" do
+    help = @server.auth_help_content
+    text = [ help[:description], *help[:steps], help[:note], *help[:commands].map { |command| command[:label] } ].join(" ")
+
+    assert_match(/browser/i, text)
+    assert_match(/refresh token/i, text)
+    assert_match(/two weeks/i, text)
+    refute help[:commands].any? { |command| command[:value].include?("hey auth token") }
+    assert_match(/refresh token/i, @server.auth_fields.find { |field| field[:name] == "hey_credentials_json" }[:label])
+  end
+
   test "importing credentials.json writes a refreshable HEY session" do
     Dir.mktmpdir do |home|
       previous_home = ENV["HOME"]
