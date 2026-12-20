@@ -44,6 +44,18 @@ class ServerAuthTokenRefreshJobTest < ActiveJob::TestCase
     end
   end
 
+  test "argument_server_id reads the stored global id for that server only" do
+    payload = {
+      "arguments" => [ { "_aj_globalid" => "gid://emcp/Emcp::Servers::Twitter::Server/#{@server.id}" } ]
+    }
+    other_id = @server.id * 10
+
+    assert_equal @server.id, ServerAuthTokenRefreshJob.argument_server_id(payload)
+    assert_equal other_id, ServerAuthTokenRefreshJob.argument_server_id(
+      [ { "_aj_globalid" => "gid://emcp/Emcp::Servers::Twitter::Server/#{other_id}" } ]
+    )
+  end
+
   test "clear_finished_logs! deletes executed refresh jobs older than 24 hours" do
     load_queue_schema!
 

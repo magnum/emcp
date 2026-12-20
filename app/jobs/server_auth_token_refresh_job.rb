@@ -29,7 +29,9 @@ class ServerAuthTokenRefreshJob < ApplicationJob
         argument_server_id(job[:args]) == server.id
       end
     elsif defined?(SolidQueue::Job)
-      pending_scope(except_job_id: except_job_id).where("arguments LIKE ?", "%#{sanitized_gid(server)}%").exists?
+      pending_scope(except_job_id: except_job_id).any? do |record|
+        argument_server_id(record.arguments) == server.id
+      end
     else
       false
     end
@@ -46,7 +48,12 @@ class ServerAuthTokenRefreshJob < ApplicationJob
   end
 
   def self.argument_server_id(arguments)
-    value = Array(arguments).first
+    payload = if arguments.is_a?(Hash)
+      arguments["arguments"] || arguments[:arguments] || arguments
+    else
+      arguments
+    end
+    value = Array(payload).first
     return value.id if value.is_a?(McpServer)
 
     gid = value.is_a?(Hash) ? (value["_aj_globalid"] || value[:_aj_globalid]) : value
@@ -60,9 +67,4 @@ class ServerAuthTokenRefreshJob < ApplicationJob
     scope
   end
   private_class_method :pending_scope
-
-  def self.sanitized_gid(server)
-    SolidQueue::Job.sanitize_sql_like(server.to_gid.to_s)
-  end
-  private_class_method :sanitized_gid
 end
