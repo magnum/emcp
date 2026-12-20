@@ -22,6 +22,20 @@ class McpServerTest < ActiveSupport::TestCase
     assert_instance_of Emcp::Servers::TeslaMate::Server, server
   end
 
+  test "every integration auth help has a title, description, and ordered steps" do
+    McpServer.integration_classes.each do |klass|
+      server = mcp_server_for(klass.server_id)
+      help = server.auth_help_content
+      assert help.present?, "#{klass.server_id} is missing auth help"
+      assert help[:title].present?, "#{klass.server_id} auth help needs a title"
+      assert help[:description].present?, "#{klass.server_id} auth help needs a description"
+      assert Array(help[:steps]).any?, "#{klass.server_id} auth help needs steps"
+      Array(help[:commands]).each do |command|
+        refute_match(/auth token --quiet/, command[:value].to_s, "#{klass.server_id} must not offer a token-only copy command")
+      end
+    end
+  end
+
   test "token_refresh_in_minutes blank disables scheduled refresh" do
     server = mcp_server_for("hey")
     server.update!(token_refresh_in_minutes: "")

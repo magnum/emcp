@@ -32,20 +32,15 @@ module Emcp
         def auth_help_content
           {
             title: "Connect a remote MCP",
-            description: "EmCP calls the remote MCP over HTTP and publishes its tools on this instance. " \
-                         "Use a static token when you have one (for example Wrks). Use OAuth when the " \
-                         "remote answers 401 and advertises OAuth metadata (for example Forecaster).",
+            description: "Paste the remote MCP URL, then connect with a token or with OAuth. Use a token when the remote gave you an API key. Use OAuth when the remote asks you to sign in.",
             steps: [
-              "Paste the remote MCP URL (include the MCP path, for example https://mcp.forecaster.biz/mcp).",
-              "Choose Token / API key or MCP OAuth.",
-              "For a token: choose header or query, paste the token, then Save credentials.",
-              "For OAuth: set Authentication to MCP OAuth, then Connect with OAuth on the same form. " \
-                "EmCP uses the URL you typed, discovers the authorization server, and stores the access token.",
-              "Use Refresh tools after the remote catalog changes. Turn on Allow write to forward tools.",
+              "Paste the remote MCP URL, including the MCP path, for example https://mcp.forecaster.biz/mcp.",
+              "Set Authentication to Token / API key, or to MCP OAuth.",
+              "For a token: choose Header or Query string, paste the token, then Save credentials.",
+              "For OAuth: choose Connect with OAuth and sign in on the remote site. EmCP stores the access token and the refresh token when the remote issues one.",
+              "Turn on Allow write only if this instance should forward write tools.",
             ],
-            note: "Tokens are stored with this instance. OAuth also keeps a refresh token when the " \
-                  "provider issues one, and renews the access token before it expires or after a 401. " \
-                  "Authorization uses Bearer for OAuth; token mode can use a custom header or query parameter.",
+            note: "After the remote tool list changes, use Refresh tools. OAuth renews the access token automatically when a refresh token is available.",
           }
         end
 
@@ -66,7 +61,7 @@ module Emcp
               required: true,
               options: [ [ "Token / API key", "token" ], [ "MCP OAuth", "oauth" ] ],
               default: "token",
-              help: "Token for API keys. OAuth for remotes that challenge with WWW-Authenticate / protected resource metadata.",
+              help: "Use Token / API key when you have a key. Use MCP OAuth when the remote asks you to sign in.",
               env: "GENERIC_AUTH_TYPE",
             },
             {

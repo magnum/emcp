@@ -32,8 +32,7 @@ module Emcp
         def auth_help_content
           {
             title: "Link a Telegram account",
-            description: "EmCP runs a local MTProto bridge (gotd). " \
-                         "Create api_id and api_hash at my.telegram.org, then sign in with your phone number.",
+            description: "Create api_id and api_hash at my.telegram.org, paste them below with your phone number, then sign in with the login code Telegram sends.",
             steps: [
               "At my.telegram.org open API development tools and copy api_id and api_hash for this instance.",
               "Enter them with the phone number (country code, no +). Leave the bridge URL blank to use the bundled bridge.",

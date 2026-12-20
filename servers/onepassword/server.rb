@@ -25,31 +25,20 @@ module Emcp
         def auth_help_content
           {
             title: "Connect 1Password with a service account token",
-            description: "EmCP runs `op` headless on the server. Paste a 1Password Service Account " \
-                         "token so the CLI can authenticate without the desktop app or biometrics. " \
-                         "See https://www.1password.dev/service-accounts/use-with-1password-cli " \
-                         "and https://www.1password.dev/cli",
+            description: "Create a 1Password service account, copy the token when it is shown, then paste it below. The token is displayed only once.",
             steps: [
-              "On 1Password.com go to Developer → create a Service Account (CLI 2.18+).",
-              "Grant only the vaults EmCP should see (read_items, plus write_items if you will enable writes).",
-              "You cannot grant Personal, Private, Employee, or the default Shared vault.",
-              "Save the token when it is shown (it is displayed once), then paste it below.",
-              "Optional: create the token with `op service-account create` on a trusted machine.",
+              "On 1Password.com open Developer and create a Service Account.",
+              "Grant only the vaults EmCP should see. Use read access, and write access only if this instance should change items.",
+              "Copy the token immediately. 1Password will not show it again.",
+              "Paste the token below, then save.",
             ],
             commands: [
               {
-                label: "Create a read-only service account (on a trusted computer)",
+                label: "Optional: create a read-only service account from Terminal",
                 value: 'op service-account create "EmCP" --vault "Production:read_items"',
               },
-              {
-                label: "Verify the token with the CLI",
-                value: 'export OP_SERVICE_ACCOUNT_TOKEN="ops_…" && op user get --me',
-              },
             ],
-            note: "Treat the token like a password and paste it only over HTTPS. " \
-                  "OP_CONNECT_HOST / OP_CONNECT_TOKEN take precedence over a service account — " \
-                  "EmCP clears those for `op` so the pasted token is used. " \
-                  "Writes need ONEPASSWORD_ALLOW_WRITE=true and write_items on the service account.",
+            note: "Treat the token as a password. Personal, Private, Employee, and the default Shared vault cannot be granted to a service account. See https://www.1password.dev/service-accounts/use-with-1password-cli.",
           }
         end
 

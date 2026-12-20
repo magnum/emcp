@@ -22,23 +22,15 @@ module Emcp
         def auth_help_content
           {
             title: "Authorize Bluesky",
-            description: "EmCP uses a Bluesky app password with com.atproto.server.createSession " \
-                         "(legacy app-password flow; ATProto OAuth with PAR/DPoP is not used here).",
+            description: "Create a Bluesky app password, then paste your handle and that app password below. Use the app password, not your account password.",
             steps: [
               "Open Bluesky Settings → App Passwords and create a password for EmCP.",
-              "Paste your handle (or email) and the app password into this form.",
-              "Optional: set BLUESKY_PDS_HOST if your account is not on bsky.social.",
+              "Paste your handle or email, and the app password, into the fields below.",
+              "Optional: set the PDS host only if the account is not on bsky.social.",
+              "Save credentials.",
             ],
-            commands: [
-              {
-                label: "Create a session against the configured PDS",
-                value: 'curl -X POST "$BLUESKY_PDS_HOST/xrpc/com.atproto.server.createSession" ' \
-                       '-H "Content-Type: application/json" ' \
-                       '-d "{\"identifier\":\"$BLUESKY_HANDLE\",\"password\":\"$BLUESKY_APP_PASSWORD\"}"',
-              },
-            ],
-            note: "Treat the app password like a password and paste it only over HTTPS. " \
-                  "Access/refresh JWTs are stored under data/bluesky/credentials.env and redacted from tool output.",
+            commands: [],
+            note: "Treat the app password as a password. EmCP stores the session and renews it automatically.",
           }
         end
 

@@ -33,12 +33,7 @@ module Emcp
               "Optional: set a default list. Create uses it when the call omits a list.",
               "Leave Allow write off until you want create, update, and delete.",
             ],
-            commands: [
-              {
-                label: "Discover the iCloud principal",
-                value: 'curl -s -X PROPFIND "https://caldav.icloud.com/" -u "$REMINDERS_APPLE_ID:$REMINDERS_APP_PASSWORD" -H "Depth: 0" -H "Content-Type: application/xml" --data \'<propfind xmlns="DAV:"><prop><current-user-principal/></prop></propfind>\'',
-              },
-            ],
+            commands: [],
             note: "The password can read iCloud CalDAV for this account. Revoke it at account.apple.com to cut access. Lists upgraded to the current Reminders format do not appear on this API.",
           }
         end

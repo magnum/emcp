@@ -53,21 +53,16 @@ module Emcp
         def auth_help_content
           {
             title: "Authorize Fatture in Cloud",
-            description: "The simplest option is the OAuth flow available in this form. " \
-                         "EmCP will open Fatture in Cloud and show the returned access token.",
+            description: "Create a Fatture in Cloud app, paste its client ID and secret below, then sign in with Retrieve OAuth token. EmCP keeps the refresh token and renews the access token automatically.",
             steps: [
-              "Configure FATTUREINCLOUD_CLIENT_ID and FATTUREINCLOUD_CLIENT_SECRET.",
-              "Register the callback URL shown below in the Fatture in Cloud application.",
-              "Choose Retrieve OAuth token (you are already signed in with EmCP).",
-              "After the callback, the access token is stored in FATTUREINCLOUD_TOKEN " \
-                "(shown in the Access token field). Optionally set Default company ID " \
-                "(FATTUREINCLOUD_COMPANY_ID) separately."
+              "In Fatture in Cloud, create or open the developer app and copy the client ID and client secret.",
+              "Add the callback URL shown below to that app.",
+              "Paste the client ID and client secret into the fields below.",
+              "Choose Retrieve OAuth token and sign in to Fatture in Cloud.",
+              "Optional: paste the default company ID, then save.",
             ],
             commands: [],
-            note: "EmCP stores the full OAuth token response (including refresh_token) under " \
-                  "storage/mcp/instances/<id>/oauth_token.json. Access tokens expire in ~24h; EmCP " \
-                  "refreshes them automatically using the refresh token (valid ~1 year). " \
-                  "The default company ID is optional."
+            note: "Access tokens expire in about 24 hours. EmCP refreshes them with the refresh token, which lasts about a year. Do not paste only an access token unless you are replacing a saved one.",
           }
         end
 

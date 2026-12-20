@@ -21,25 +21,14 @@ module Emcp
         def auth_help_content
           {
             title: "Connect Home Assistant",
-            description: "EmCP drives the official hass-cli against your HA instance using " \
-                         "HASS_SERVER and a long-lived access token (HASS_TOKEN).",
+            description: "Create a long-lived access token in Home Assistant, then paste the server URL and that token below.",
             steps: [
-              "In Home Assistant open your profile → Long-Lived Access Tokens → Create Token.",
-              "Set the server URL (e.g. http://homeassistant.local:8123 or https://ha.example.com).",
-              "Paste server URL and token below (or set HASS_SERVER / HASS_TOKEN in the host .env).",
-              "Optional: set HASS_INSECURE=true if HA uses a self-signed TLS certificate.",
+              "Copy the Home Assistant URL you open in the browser, for example http://homeassistant.local:8123.",
+              "In Home Assistant open your profile → Long-Lived Access Tokens → Create Token, then copy the token.",
+              "Paste the server URL and the token into the fields below, then save.",
             ],
-            commands: [
-              {
-                label: "Probe config release",
-                value: 'hass-cli --output=json config release',
-              },
-              {
-                label: "List a few states",
-                value: 'hass-cli --output=json state list light',
-              },
-            ],
-            note: "Treat HASS_TOKEN as a password. Write operations need HOMEASSISTANT_ALLOW_WRITE=true.",
+            commands: [],
+            note: "Treat the token as a password. Write operations stay off until writes are enabled on this instance.",
           }
         end
 

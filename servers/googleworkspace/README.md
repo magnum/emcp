@@ -14,16 +14,15 @@ Operator UI: `/servers/<id>/auth`
 
 ## Credentials
 
-Prefer a durable refresh-token export (not a short-lived access token):
+On your local computer, sign in to Google in the browser, then import the exported credentials JSON that contains the refresh token:
 
 ```bash
 gws auth setup    # once, Google Cloud project + APIs
-gws auth login
-gws auth status
+gws auth login    # opens the browser
 gws auth export --unmasked
 ```
 
-Paste the exported JSON into `/servers/<id>/auth`. Leave the short-lived access token field empty: `GOOGLE_WORKSPACE_CLI_TOKEN` overrides the credentials file and expires quickly.
+Paste the exported JSON into `/servers/<id>/auth`. Leave the short-lived access token field empty: that token expires in about an hour and overrides the refresh-token file.
 
 If the Google Cloud OAuth consent screen is still in **Testing**, Google expires the refresh token after **7 days** and EmCP will show Not authenticated again. Publish the app (Publishing status: In production) for a durable token. Daily refresh keeps a *published* token from going idle (6 months); it does not extend Testing tokens.
 

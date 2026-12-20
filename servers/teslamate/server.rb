@@ -25,20 +25,14 @@ module Emcp
         def auth_help_content
           {
             title: "Connect TeslaMate PostgreSQL",
-            description: "EmCP connects directly to your TeslaMate Postgres database " \
-                         "(same approach as teslamate-mcp). Prefer a dedicated read-only role.",
+            description: "Create a read-only Postgres user for TeslaMate, then paste the connection URL below.",
             steps: [
-              "Create a read-only PostgreSQL role with SELECT on TeslaMate tables.",
-              "Paste a connection URI as TESLAMATE_DATABASE_URL " \
-              "(postgresql://user:pass@host:5432/teslamate).",
-              "Keep the database on a private network (VPN / Tailscale); do not expose it publicly.",
+              "Create a read-only PostgreSQL role with SELECT on the TeslaMate tables.",
+              "Build the connection URL as postgresql://user:password@host:5432/teslamate.",
+              "Paste that URL below. Optional: set the report timezone.",
+              "Save credentials. Keep the database on a private network such as VPN or Tailscale.",
             ],
-            commands: [
-              {
-                label: "Probe connectivity",
-                value: 'psql "$TESLAMATE_DATABASE_URL" -c "SELECT count(*) FROM cars"',
-              },
-            ],
+            commands: [],
             note: "Do not use TeslaMate's Compose superuser for EmCP. " \
                   "A read-only role limits blast radius if the URL leaks.",
           }

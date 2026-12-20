@@ -28,21 +28,17 @@ module Emcp
         def auth_help_content
           {
             title: "Authorize Microsoft Graph",
-            description: "Register a confidential Entra app and complete the OAuth code flow in this form. " \
-                         "SharePoint edits need Sites.ReadWrite.All, modern pages need SitePages.ReadWrite.All, and many tenants require admin consent.",
+            description: "Register a Microsoft Entra app, paste its IDs below, then sign in with Retrieve OAuth token. EmCP keeps the refresh token and renews the access token automatically.",
             steps: [
-              "In Microsoft Entra, register an app (Accounts in any organizational directory, or your tenant only).",
-              "Add a Web redirect URI equal to the callback URL shown below.",
-              "Create a client secret and paste the Application (client) ID and secret here.",
-              "Set the Directory (tenant) ID, or leave the tenant as organizations.",
-              "API permissions: delegated offline_access, User.Read, Sites.Read.All. " \
-                "With writes enabled, also add Sites.ReadWrite.All and SitePages.ReadWrite.All, then grant admin consent.",
-              "Choose Retrieve OAuth token. Optionally set a default SharePoint hostname and site path.",
+              "In Microsoft Entra, register an app. Use your tenant only, or any organizational directory.",
+              "Add the callback URL shown below as a Web redirect URI.",
+              "Add delegated permissions: offline_access, User.Read, and Sites.Read.All. For writes, also add Sites.ReadWrite.All and SitePages.ReadWrite.All, then grant admin consent.",
+              "Copy the Directory (tenant) ID, Application (client) ID, and a client secret.",
+              "Paste those values into the fields below.",
+              "Choose Retrieve OAuth token and sign in to Microsoft. Optionally set a default SharePoint hostname and site path.",
             ],
             commands: [],
-            note: "Tokens are stored under storage/mcp/instances/<id>/oauth_token.json. " \
-                  "Access tokens are refreshed with the refresh token. " \
-                  "See https://learn.microsoft.com/en-us/graph/use-the-api.",
+            note: "Many tenants require admin consent before login succeeds. See https://learn.microsoft.com/en-us/graph/use-the-api.",
           }
         end
 

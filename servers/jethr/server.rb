@@ -32,8 +32,7 @@ module Emcp
               "Paste that code into Codice di sicurezza and save again.",
             ],
             commands: [],
-            note: "Dopo la password Jethr invia un codice di 6 caratteri. Incollalo nel campo Codice di sicurezza e salva di nuovo. " \
-                  "La password e la sessione restano cifrate su questa istanza.",
+            note: "After the password, Jethr emails a 6-character code. Paste it into Codice di sicurezza and save again. The password and session stay encrypted on this instance.",
           }
         end
 

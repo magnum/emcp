@@ -27,13 +27,13 @@ module Emcp
         def auth_help_content
           {
             title: "Connect the Jet HR API",
-            description: "Paste the token from the emcp application in Jet HR company settings. " \
-                         "The token is sent as Authorization: Bearer on https://backend.jethr.com/public-api/v1.",
+            description: "Create the emcp application in Jet HR company settings, copy the token when it is shown, then paste it below.",
             steps: [
               "In Jet HR open Impostazioni azienda → API and create the emcp application.",
               "Copy the token when it is shown. Jet HR does not show it again.",
-              "Paste it here. Leave the field blank on a later save to keep the current token.",
-              "Use the demo base URL only when the token belongs to the demo environment.",
+              "Paste the token below. Leave the field blank on a later save to keep the current token.",
+              "Leave the API base URL blank for production. Use the demo URL only when the token belongs to the demo environment.",
+              "Save credentials.",
             ],
             commands: [],
             note: "Production is https://backend.jethr.com. Demo is https://api.demo.jethr.com/backend. " \

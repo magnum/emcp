@@ -29,26 +29,21 @@ module Emcp
         def auth_help_content
           {
             title: "Get Basecamp credentials",
-            description: "Prefer importing the Basecamp CLI credentials file so EmCP can refresh tokens " \
-                         "in the background. A pasted access token alone expires in ~2 weeks with no refresh.",
+            description: "On your local computer, sign in to Basecamp in the browser, then paste the credentials file that contains both the access token and the refresh token. " \
+                         "If you paste only an access token, Basecamp expires in about two weeks and you must authenticate again.",
             steps: [
-              "On a trusted computer: `BASECAMP_NO_KEYRING=1 basecamp auth login` " \
-                "(forces a credentials.json even on macOS Keychain machines).",
-              "Paste the contents of `~/.config/basecamp/credentials.json` into the credentials JSON field below " \
-                "(or scp that file onto the server path shown in the help note).",
-              "Set the numeric Account ID from https://3.basecamp.com/<account_id>/… " \
-                "or `basecamp accounts list`.",
-              "Optional fallback: paste only `basecamp auth token --quiet` (no auto-refresh).",
-              "Save credentials — EmCP schedules a weekly CLI refresh when the credentials file is present.",
+              "Find the numeric account ID in a Basecamp URL, for example https://3.basecamp.com/1234567/…, or run the account command below.",
+              "On your local computer, open Terminal and run the login command below. It opens the browser: sign in to Basecamp there.",
+              "When the browser login finishes, copy credentials.json. That file contains both the access token and the refresh token.",
+              "Paste the account ID and credentials.json into the fields below, then save. EmCP can then refresh Basecamp automatically.",
+              "Do not paste only `basecamp auth token --quiet`. That copies the access token alone, without the refresh token, and the server will ask you to authenticate again in about two weeks.",
             ],
             commands: [
-              { label: "Login (file-backed)", value: "BASECAMP_NO_KEYRING=1 basecamp auth login" },
-              { label: "Show credentials file", value: "cat ~/.config/basecamp/credentials.json" },
-              { label: "Copy access token only", value: "basecamp auth token --quiet" },
-              { label: "Find the account ID", value: "basecamp accounts list" },
+              { label: "1. Find the account ID", value: "basecamp accounts list" },
+              { label: "2. Login on this computer (opens the browser)", value: "BASECAMP_NO_KEYRING=1 basecamp auth login" },
+              { label: "3. Copy credentials.json (access token + refresh token)", value: "cat ~/.config/basecamp/credentials.json" },
             ],
-            note: "Server CLI home: #{cli_config_dir}. " \
-                  "No Basecamp developer-portal renewal is required. Treat credentials.json as a secret.",
+            note: "Treat credentials.json as a secret. No Basecamp developer-portal app is required.",
           }
         end
 
@@ -64,19 +59,17 @@ module Emcp
             },
             {
               name: "basecamp_credentials_json",
-              label: "CLI credentials.json (recommended)",
+              label: "CLI credentials.json (access token + refresh token)",
               type: "textarea",
               required: false,
-              help: "Paste the full file from ~/.config/basecamp/credentials.json after " \
-                    "BASECAMP_NO_KEYRING=1 basecamp auth login. Enables background refresh. " \
-                    "Leave blank to keep the file already on the server.",
+              help: "Paste the full credentials.json from the browser login above. It must include the refresh token. Leave blank to keep the file already on the server.",
             },
             {
               name: "basecamp_token",
-              label: "Basecamp access token (fallback)",
+              label: "Basecamp access token only (expires in about two weeks)",
               type: "password",
               required: false,
-              help: "Only if you are not importing credentials.json. Leave blank to keep a saved token.",
+              help: "Last resort, and only if you are not importing credentials.json. This access token has no refresh token, so Basecamp expires in about two weeks.",
               env: "BASECAMP_TOKEN",
             },
           ]

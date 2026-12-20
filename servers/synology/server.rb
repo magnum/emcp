@@ -30,8 +30,7 @@ module Emcp
         def auth_help_content
           {
             title: "Connect a Synology NAS",
-            description: "EmCP signs in with SYNO.API.Auth and keeps the DSM session for this instance. " \
-                         "One instance is one NAS.",
+            description: "Enter the NAS address, a DSM username, and the password. One instance connects to one NAS.",
             steps: [
               "Use the address you open in a browser. HTTPS is usually https://nas.local:5001 and HTTP is http://nas.local:5000.",
               "Enter a DSM account and password. The account's permissions are the permissions of every tool.",
@@ -39,13 +38,7 @@ module Emcp
               "Leave Verify TLS off when the NAS uses its own certificate. Turn it on for a certificate you trust.",
               "Leave Allow write off until you want File Station changes, download tasks, or user changes.",
             ],
-            commands: [
-              {
-                label: "DSM login",
-                value: 'curl -k -X POST "https://nas.local:5001/webapi/auth.cgi" ' \
-                       '-d "api=SYNO.API.Auth&version=7&method=login&account=USER&passwd=PASSWORD&session=webui&format=sid"',
-              },
-            ],
+            commands: [],
             note: "The password and device token stay encrypted on this instance. A redirect during login is refused; paste the final NAS URL.",
           }
         end

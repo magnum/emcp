@@ -33,10 +33,11 @@ module Emcp
             description: "Create a Shopify app in the Dev Dashboard and install it on a store you can access. " \
                          "Each EmCP instance holds one store.",
             steps: [
+              "Copy the store domain as *.myshopify.com, for example cool-store.myshopify.com.",
               "In the Shopify Dev Dashboard, create an app and copy the client ID and client secret.",
               "Add the callback URL shown below as an allowed redirect URL.",
-              "Enter the store as *.myshopify.com (for example cool-store.myshopify.com).",
-              "App scopes: the read scopes below. Add the write scopes when SHOPIFY_ALLOW_WRITE=true.",
+              "Keep the read scopes. Add the write scopes only if this instance should change the store.",
+              "Paste the store domain, client ID, and client secret into the fields below.",
               "Choose Retrieve OAuth token and approve the app on that store.",
             ],
             commands: [],

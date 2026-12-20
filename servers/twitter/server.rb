@@ -53,23 +53,18 @@ module Emcp
         def auth_help_content
           {
             title: "Authorize Twitter / X",
-            description: "Use the OAuth 2.0 flow in this form (authorization code + PKCE), " \
-                         "the same EmCP token-retrieval harness as Fatture in Cloud.",
+            description: "Create an X app, paste its OAuth 2.0 client ID and secret below, then sign in with Retrieve OAuth token. EmCP keeps the refresh token and renews the access token automatically.",
             steps: [
-              "In the X Developer Portal, open your app → User authentication settings.",
-              "Enable OAuth 2.0, App type = Web App / Automated App or Bot (confidential client).",
-              "App permissions: Read for EmCP’s default scopes; Read and write only if you need writes " \
-                "(TWITTER_ALLOW_WRITE=true) or custom write scopes.",
-              "Callback URI / Redirect URL must be EXACTLY the URL shown below (copy-paste).",
-              "Also set Website URL (e.g. your EmCP public URL) — X often rejects auth without it.",
-              "Paste the OAuth 2.0 Client ID and Client Secret below (not the old API Key / Consumer Key).",
-              "Choose Retrieve OAuth token — values from the fields above are used (and saved) for the flow.",
-              "Optionally paste a token manually and Save credentials, or confirm the token after the OAuth callback.",
+              "In the X Developer Portal, open your app and then User authentication settings.",
+              "Enable OAuth 2.0. Set App type to Web App, Automated App or Bot.",
+              "Set permissions to Read. Use Read and write only if this instance should post or change data.",
+              "Paste the callback URL shown below as the Callback URI. Also set Website URL to your EmCP public URL.",
+              "Copy the OAuth 2.0 Client ID and Client Secret. Do not use the old API Key or Consumer Key.",
+              "Paste the client ID and client secret into the fields below.",
+              "Choose Retrieve OAuth token and sign in to X.",
             ],
             commands: [],
-            note: "error=invalid_scope, or “Something went wrong” on X before the consent screen, means a requested " \
-                  "scope is not in this app’s console list. media.write is not in that list, so EmCP does not request it. " \
-                  "EmCP stores tokens under storage/mcp/instances/<id>/oauth_token.json.",
+            note: "If X shows invalid_scope or Something went wrong before the consent screen, a requested permission is missing in the app settings.",
           }
         end
 

@@ -20,27 +20,14 @@ module Emcp
         def auth_help_content
           {
             title: "Authorize Toggl Track",
-            description: "EmCP uses your personal Toggl Track API token with HTTP Basic Auth " \
-                         "(token as username and api_token as password), as documented by Toggl Engineering.",
+            description: "Copy your Toggl Track API token, then paste it below with the organization ID and workspace ID.",
             steps: [
-              "Open Toggl Track Profile settings and copy your API token.",
-              "Copy the Organization ID and Workspace ID you use from your JS client.",
-              "Paste token, organization ID, and workspace ID into this form.",
+              "Open Toggl Track Profile settings and copy the API token.",
+              "Copy the Organization ID and Workspace ID. In Toggl Track they appear in workspace settings and in many workspace URLs.",
+              "Paste the token, organization ID, and workspace ID into the fields below, then save.",
             ],
-            commands: [
-              {
-                label: "Verify the token against the configured workspace (preferred; uses workspace quota)",
-                value: 'curl -u "$TOGGLTRACK_TOKEN:api_token" ' \
-                       '"https://api.track.toggl.com/api/v9/workspaces/$TOGGLTRACK_WORKSPACE_ID"',
-              },
-              {
-                label: "Fallback user probe (scarce /me quota — 30 req/hour)",
-                value: 'curl -u "$TOGGLTRACK_TOKEN:api_token" https://api.track.toggl.com/api/v9/me',
-              },
-            ],
-            note: "Organization ID and workspace ID are stored as defaults for workspace-scoped tools. " \
-                  "Auth status prefers a workspace probe when TOGGLTRACK_WORKSPACE_ID is set. " \
-                  "Treat the API token as a password and paste it only over HTTPS.",
+            commands: [],
+            note: "Treat the API token as a password. The organization and workspace IDs are the defaults used by the tools.",
           }
         end
 

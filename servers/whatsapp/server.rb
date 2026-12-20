@@ -29,14 +29,12 @@ module Emcp
         def auth_help_content
           {
             title: "Link a WhatsApp account",
-            description: "EmCP runs a local WhatsApp Web bridge based on " \
-                         "lharries/whatsapp-mcp (whatsmeow). Scan the QR code with your phone " \
-                         "to link this instance as a companion device.",
+            description: "Click Start pairing, then scan the QR code with WhatsApp on your phone. This links the instance as a companion device.",
             steps: [
-              "Leave the bridge URL blank to use the bundled bridge on this host, or point it at a running bridge.",
               "Click Start pairing. A QR code appears below when the bridge is waiting to link.",
-              "On your phone: WhatsApp → Settings → Linked devices → Link a device, then scan the QR code.",
-              "History can take a few minutes to sync after the first login."
+              "On your phone open WhatsApp → Settings → Linked devices → Link a device, then scan the QR code.",
+              "Wait a few minutes if history is still syncing after the first login.",
+              "Optional: leave the bridge URL blank to use the bundled bridge, or point it at a running bridge.",
             ],
             note: "WhatsApp limits linked devices. Session files live under this instance’s data directory. " \
                   "The bridge makes outbound HTTPS/WSS calls to WhatsApp from this host — no extra inbound ports. " \

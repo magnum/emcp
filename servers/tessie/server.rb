@@ -50,10 +50,8 @@ module Emcp
               "Optional: set a default VIN. Otherwise tools use the first vehicle from GET /vehicles.",
               "Leave Allow write off until you want lock, climate, charge, and the other commands.",
             ],
-            commands: [
-              { label: "List vehicles", value: 'curl -s -H "Authorization: Bearer $TESSIE_API_TOKEN" https://api.tessie.com/vehicles' },
-            ],
-            note: "Reads do not wake the vehicle. Commands do, and they require allow write on this instance.",
+            commands: [],
+            note: "Reads do not wake the vehicle. Commands do, and they require Allow write on this instance.",
           }
         end
 

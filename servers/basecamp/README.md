@@ -14,14 +14,14 @@ Operator UI: `/servers/<id>/auth`
 
 ## Credentials (recommended: CLI credentials file)
 
-Importing `credentials.json` lets the Basecamp CLI refresh OAuth tokens on the server. EmCP runs a weekly `ServerAuthTokenRefreshJob` that calls `refresh_service_token!` (CLI `me` + sync access token). There is **no** separate job class under `servers/basecamp/` — provider logic lives on the server model, same pattern as Twitter/Google.
+On your local computer, sign in to Basecamp in the browser, then import the credentials file that contains both the access token and the refresh token. A pasted access token alone expires in about two weeks and cannot be renewed.
 
-1. On a trusted machine: `BASECAMP_NO_KEYRING=1 basecamp auth login`
-2. Copy `~/.config/basecamp/credentials.json` into the auth form (or scp it to the server CLI path under `storage/mcp/basecamp/home/.config/basecamp/`).
-3. Set the numeric **account ID** (`https://3.basecamp.com/<account_id>/…` or `basecamp accounts list`).
-4. Save credentials on `/servers/<id>/auth`.
+1. Find the numeric account ID (`https://3.basecamp.com/<account_id>/…` or `basecamp accounts list`).
+2. On your local computer, run `BASECAMP_NO_KEYRING=1 basecamp auth login`. The command opens the browser. Sign in to Basecamp there.
+3. Copy `~/.config/basecamp/credentials.json` (access token + refresh token) and paste it, with the account ID, into `/servers/<id>/auth`.
+4. Save credentials. EmCP schedules a weekly CLI refresh when the credentials file is present.
 
-**Fallback:** paste only `basecamp auth token --quiet` — works until the access token expires (~2 weeks), with no background refresh.
+**Fallback:** paste only `basecamp auth token --quiet`. That copies the access token without the refresh token, so Basecamp expires in about two weeks and you must authenticate again.
 
 ## Environment
 

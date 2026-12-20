@@ -42,34 +42,26 @@ module Emcp
         def auth_help_content
           {
             title: "Prepare Google Workspace credentials",
-            description: "Run these commands on a trusted computer where gws can open a browser. " \
-                         "Then paste the complete exported JSON into the credentials field below. " \
-                         "OAuth clients still in Google Cloud Testing status issue refresh tokens " \
-                         "that expire after 7 days — publish the app (or add yourself as a test user " \
-                         "on a published client) or EmCP will show Not authenticated again.",
+            description: "On your local computer, sign in to Google in the browser, then paste the exported credentials JSON that contains the refresh token. " \
+                         "If the Google Cloud app is still in Testing, that refresh token expires after 7 days and you must authenticate again.",
             steps: [
-              "Set up or select the Google Cloud project and enable the Workspace APIs.",
-              "On the OAuth consent screen, set Publishing status to In production (Testing tokens die in 7 days).",
-              "Sign in with the Google account EmCP should use.",
-              "Verify the active credential source and the project associated with the OAuth client.",
-              "Export unmasked credentials containing the refresh token.",
-              "Set GOOGLE_WORKSPACE_PROJECT_ID in EmCP to make quota and billing attribution explicit.",
+              "On your local computer, run the setup command below. It creates or selects the Google Cloud project and enables the Workspace APIs.",
+              "In Google Cloud, open the OAuth consent screen and set Publishing status to In production. Testing tokens die after 7 days.",
+              "Run the login command below. It opens the browser: sign in with the Google account EmCP should use.",
+              "Export the credentials JSON. Paste only the JSON object, including the refresh token.",
+              "Copy the Google Cloud project ID, then paste the JSON and the project ID into the fields below.",
+              "Leave the short-lived access token field empty. That token expires in about an hour and overrides the refresh-token file.",
             ],
             commands: [
-              { label: "Set up the Google Cloud project", value: "gws auth setup" },
-              { label: "Authorize your Google account", value: "gws auth login" },
-              { label: "Inspect active authentication", value: "gws auth status" },
+              { label: "1. Set up the Google Cloud project", value: "gws auth setup" },
+              { label: "2. Login on this computer (opens the browser)", value: "gws auth login" },
+              { label: "3. Export credentials JSON (includes the refresh token)", value: "gws auth export --unmasked" },
               {
-                label: "Read the project ID from the default OAuth client",
+                label: "4. Copy the Google Cloud project ID",
                 value: "jq -r '.installed.project_id // .web.project_id // .project_id' ~/.config/gws/client_secret.json",
               },
-              { label: "Export credentials for EmCP", value: "gws auth export --unmasked" },
             ],
-            note: "Paste only the JSON object from gws auth export --unmasked, not the " \
-                  "Using keyring backend line. Leave the short-lived access token field empty: " \
-                  "GOOGLE_WORKSPACE_CLI_TOKEN overrides the refresh-token file and expires quickly. " \
-                  "The exported authorized_user JSON may not contain the project ID — set " \
-                  "GOOGLE_WORKSPACE_PROJECT_ID explicitly. Paste credentials only over HTTPS.",
+            note: "Treat the exported JSON as a secret. If export also prints a keyring line, paste only the JSON object.",
           }
         end
 
@@ -80,7 +72,7 @@ module Emcp
               label: "Exported gws credentials JSON",
               type: "textarea",
               required: false,
-              help: "Preferred: gws auth export --unmasked (includes refresh_token).",
+              help: "Paste the JSON from gws auth export --unmasked. It must include the refresh token. Leave blank to keep the saved credentials.",
               value: -> { workspace_credentials_json_for_form },
             },
             {
@@ -96,7 +88,7 @@ module Emcp
               label: "Short-lived access token (discouraged)",
               type: "password",
               required: false,
-              help: "Avoid in Docker. Overrides the credentials file and expires in ~1 hour.",
+              help: "Leave empty. This token expires in about an hour and overrides the refresh-token credentials.",
               env: "GOOGLE_WORKSPACE_CLI_TOKEN",
             },
           ]
