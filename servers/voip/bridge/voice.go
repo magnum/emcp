@@ -188,7 +188,7 @@ func voiceTools(cfg Config) []any {
 			},
 			"required": []any{"server", "tool"},
 		}),
-		functionTool("delegate_to_mario", "Obbligatorio quando la controparte propone qualcosa fuori da scopo o contesto. Passa la proposta a Mario e conferma subito. Non aspetta il risultato: arriva dopo, su WhatsApp o con un inject.", map[string]any{
+		functionTool("delegate_to_mario", "Obbligatorio solo per una richiesta strutturale che cambia scopo o contesto. Una domanda che si può rispondere dentro lo scopo non va delegata. Passa la proposta a Mario e conferma subito. Non aspetta il risultato: arriva dopo, su WhatsApp o con un inject.", map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"request":     map[string]any{"type": "string", "description": "La proposta ricevuta, con data, ora, persone e nome"},
@@ -204,7 +204,7 @@ func voiceTools(cfg Config) []any {
 			},
 			"required": []any{"outcome", "details"},
 		}),
-		functionTool("end_call", "Riaggancia solo dopo l'ack di set_outcome, il riepilogo, la conferma esplicita e il saluto. Non porta l'esito: quello è già in set_outcome.", map[string]any{
+		functionTool("end_call", "Riaggancia subito dopo l'ack di set_outcome e un saluto breve. Non ripetere tutti i dettagli e non aspettare un altro giro. Non porta l'esito: quello è già in set_outcome.", map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"reason": map[string]any{"type": "string"},

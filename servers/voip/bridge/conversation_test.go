@@ -343,16 +343,21 @@ func TestOutsideProposalMustDelegateToMario(t *testing.T) {
 	text := voiceInstructions("mario", "prenotare domani alle 20:30 per 2 persone", "nome Antonio Molinari")
 	for _, needle := range []string{
 		"DEVI chiamare il tool delegate_to_mario",
-		"fuori da scopo o contesto",
+		"richiesta strutturale",
+		"Una domanda non è una richiesta strutturale",
 		"non dire «verifico», «devo chiedere»",
-		"riepilogo",
-		"confermi?",
-		"saluto",
+		"non ripetere meccanicamente tutti i dettagli",
+		"Conferma in una frase breve",
+		"dettaglio da aggiungere",
+		"saluta in una frase corta e riaggancia subito",
 		"pending, mai agreed",
 		"proposte ricevute",
 		"set_outcome",
 		"ack",
 	} {
+		if strings.Contains(text, "confermi?") || strings.Contains(text, "riepilogo con data, ora, persone e nome") {
+			t.Fatal(text)
+		}
 		if !strings.Contains(text, needle) {
 			t.Fatal(needle)
 		}
