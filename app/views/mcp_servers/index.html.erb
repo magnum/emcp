@@ -7,6 +7,9 @@
       <p class="mt-3 text-base leading-7 text-stone-700 dark:text-zinc-300">
         Each server instance has its own MCP endpoint, credentials, and tags.
       </p>
+      <div class="mt-4">
+        <%= render "mcp_servers/mcp_endpoint", url: "#{Emcp.public_url}/mcp" %>
+      </div>
     </div>
     <%= link_to new_mcp_server_path,
           class: "btn-emcp-solid h-10 gap-2 whitespace-nowrap" do %>

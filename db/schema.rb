@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_10_193000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
   create_table "api_keys", force: :cascade do |t|
     t.bigint "bearer_id", null: false
     t.string "bearer_type", null: false
@@ -92,13 +92,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_193000) do
     t.datetime "created_at", null: false
     t.datetime "expires_at", null: false
     t.bigint "mcp_oauth_client_id", null: false
-    t.bigint "mcp_server_id", null: false
+    t.bigint "mcp_server_id"
     t.string "scope"
     t.string "token", null: false
     t.datetime "updated_at", null: false
+    t.integer "user_id"
     t.index ["mcp_oauth_client_id"], name: "index_mcp_oauth_access_tokens_on_mcp_oauth_client_id"
     t.index ["mcp_server_id"], name: "index_mcp_oauth_access_tokens_on_mcp_server_id"
     t.index ["token"], name: "index_mcp_oauth_access_tokens_on_token", unique: true
+    t.index ["user_id"], name: "index_mcp_oauth_access_tokens_on_user_id"
   end
 
   create_table "mcp_oauth_auth_codes", force: :cascade do |t|
@@ -107,13 +109,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_193000) do
     t.datetime "created_at", null: false
     t.datetime "expires_at", null: false
     t.bigint "mcp_oauth_client_id", null: false
-    t.bigint "mcp_server_id", null: false
+    t.bigint "mcp_server_id"
     t.string "redirect_uri", null: false
     t.string "scope"
     t.datetime "updated_at", null: false
+    t.integer "user_id"
     t.index ["code"], name: "index_mcp_oauth_auth_codes_on_code", unique: true
     t.index ["mcp_oauth_client_id"], name: "index_mcp_oauth_auth_codes_on_mcp_oauth_client_id"
     t.index ["mcp_server_id"], name: "index_mcp_oauth_auth_codes_on_mcp_server_id"
+    t.index ["user_id"], name: "index_mcp_oauth_auth_codes_on_user_id"
   end
 
   create_table "mcp_oauth_clients", force: :cascade do |t|
@@ -124,7 +128,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_193000) do
     t.integer "client_secret_expires_at", default: 0, null: false
     t.datetime "created_at", null: false
     t.json "grant_types", default: [], null: false
-    t.bigint "mcp_server_id", null: false
+    t.bigint "mcp_server_id"
     t.json "redirect_uris", default: [], null: false
     t.json "response_types", default: [], null: false
     t.string "scope"
@@ -140,26 +144,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_193000) do
     t.string "code_challenge", null: false
     t.datetime "created_at", null: false
     t.datetime "expires_at", null: false
-    t.bigint "mcp_server_id", null: false
+    t.bigint "mcp_server_id"
     t.string "redirect_uri", null: false
     t.string "scope"
     t.string "state", null: false
     t.datetime "updated_at", null: false
+    t.integer "user_id"
     t.index ["mcp_server_id"], name: "index_mcp_oauth_login_states_on_mcp_server_id"
     t.index ["state"], name: "index_mcp_oauth_login_states_on_state", unique: true
+    t.index ["user_id"], name: "index_mcp_oauth_login_states_on_user_id"
   end
 
   create_table "mcp_oauth_refresh_tokens", force: :cascade do |t|
     t.datetime "created_at", null: false
     t.datetime "expires_at", null: false
     t.bigint "mcp_oauth_client_id", null: false
-    t.bigint "mcp_server_id", null: false
+    t.bigint "mcp_server_id"
     t.string "scope"
     t.string "token", null: false
     t.datetime "updated_at", null: false
+    t.integer "user_id"
     t.index ["mcp_oauth_client_id"], name: "index_mcp_oauth_refresh_tokens_on_mcp_oauth_client_id"
     t.index ["mcp_server_id"], name: "index_mcp_oauth_refresh_tokens_on_mcp_server_id"
     t.index ["token"], name: "index_mcp_oauth_refresh_tokens_on_token", unique: true
+    t.index ["user_id"], name: "index_mcp_oauth_refresh_tokens_on_user_id"
   end
 
   create_table "mcp_provider_oauth_states", force: :cascade do |t|
@@ -404,12 +412,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_10_193000) do
   add_foreign_key "context_memberships", "mcp_servers", column: "context_id"
   add_foreign_key "mcp_oauth_access_tokens", "mcp_oauth_clients"
   add_foreign_key "mcp_oauth_access_tokens", "mcp_servers"
+  add_foreign_key "mcp_oauth_access_tokens", "users"
   add_foreign_key "mcp_oauth_auth_codes", "mcp_oauth_clients"
   add_foreign_key "mcp_oauth_auth_codes", "mcp_servers"
+  add_foreign_key "mcp_oauth_auth_codes", "users"
   add_foreign_key "mcp_oauth_clients", "mcp_servers"
   add_foreign_key "mcp_oauth_login_states", "mcp_servers"
+  add_foreign_key "mcp_oauth_login_states", "users"
   add_foreign_key "mcp_oauth_refresh_tokens", "mcp_oauth_clients"
   add_foreign_key "mcp_oauth_refresh_tokens", "mcp_servers"
+  add_foreign_key "mcp_oauth_refresh_tokens", "users"
   add_foreign_key "mcp_provider_oauth_states", "mcp_servers"
   add_foreign_key "mcp_servers", "mcp_server_types"
   add_foreign_key "mcp_servers", "users"

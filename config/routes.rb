@@ -66,6 +66,36 @@ Rails.application.routes.draw do
 
   resources :contexts, only: %i[index new create]
 
+  # Account MCP. One URL for every user; the bearer token selects the account.
+  post "mcp", to: "host_mcp#create", as: :host_mcp
+  match "mcp", to: "host_mcp#options", via: :options
+  get "mcp", to: "host_mcp#method_not_allowed"
+  delete "mcp", to: "host_mcp#method_not_allowed"
+  get "mcp/tools", to: "host_mcp/tools#index", as: :host_mcp_tools
+  post "mcp/tools/:tool", to: "host_mcp/tools#create", as: :host_mcp_tool
+  get "mcp/auth", to: "host_mcp/auth#show", as: :host_mcp_auth
+  post "mcp/auth/continue", to: "host_mcp/auth#continue", as: :host_mcp_auth_continue
+  get "mcp/auth/authorize", to: "host_mcp/oauth#authorize"
+  post "mcp/auth/register", to: "host_mcp/oauth#register"
+  post "mcp/auth/token", to: "host_mcp/oauth#token"
+  post "mcp/auth/revoke", to: "host_mcp/oauth#revoke"
+  match "mcp/auth/register", to: "host_mcp/oauth#options", via: :options
+  match "mcp/auth/token", to: "host_mcp/oauth#options", via: :options
+  match "mcp/auth/revoke", to: "host_mcp/oauth#options", via: :options
+  get "mcp/.well-known/oauth-authorization-server", to: "host_mcp/oauth#authorization_server"
+  match "mcp/.well-known/oauth-authorization-server", to: "host_mcp/oauth#options", via: :options
+  get "mcp/.well-known/openid-configuration", to: "host_mcp/oauth#authorization_server"
+  match "mcp/.well-known/openid-configuration", to: "host_mcp/oauth#options", via: :options
+
+  get "/.well-known/oauth-protected-resource/mcp", to: "host_mcp/oauth#protected_resource"
+  match "/.well-known/oauth-protected-resource/mcp", to: "host_mcp/oauth#options", via: :options
+  get "/.well-known/oauth-authorization-server/mcp", to: "host_mcp/oauth#authorization_server"
+  match "/.well-known/oauth-authorization-server/mcp", to: "host_mcp/oauth#options", via: :options
+  get "/.well-known/openid-configuration/mcp", to: "host_mcp/oauth#authorization_server"
+  match "/.well-known/openid-configuration/mcp", to: "host_mcp/oauth#options", via: :options
+  get "/.well-known/oauth-authorization-server", to: "host_mcp/oauth#authorization_server"
+  match "/.well-known/oauth-authorization-server", to: "host_mcp/oauth#options", via: :options
+
   # MCP host URLs stay unlocalized for connector compatibility.
   scope "/servers/:type_code/:id", as: :instance do
     get "bridge_ws", to: "mcp_servers/voip/bridge_sockets#show", as: :voip_bridge_ws

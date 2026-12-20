@@ -1,0 +1,23 @@
+<% content_for :title, "Authorize #{Settings.app.name}" %>
+
+<header class="mb-8">
+  <p class="font-semibold uppercase tracking-widest text-stone-500">Authentication</p>
+  <h1 class="mt-2 text-3xl font-bold tracking-tight">Authorize account MCP</h1>
+  <p class="mt-3 max-w-2xl text-base leading-7 text-stone-700 dark:text-zinc-300">
+    An MCP client wants to manage this <%= Settings.app.name %> account: contexts, servers, and service info.
+    Continue only if you started that connection.
+  </p>
+</header>
+
+<% if @state.present? %>
+  <%= button_to "Continue to MCP client", host_mcp_auth_continue_path,
+        method: :post, params: { state: @state },
+        data: { turbo: false },
+        class: "btn-emcp-solid" %>
+<% else %>
+  <p class="text-stone-700 dark:text-zinc-300">
+    Connect a client to
+    <code><%= Emcp::HostMcp.new(current_user).mcp_url %></code>
+    with your API key, or start OAuth from the client.
+  </p>
+<% end %>

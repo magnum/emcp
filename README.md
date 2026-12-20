@@ -53,6 +53,12 @@ Per-integration variables are in `.env.example` and `servers/<code>/README.md`. 
 
 ## MCP clients
 
+The account MCP manages this eMCP user: list contexts and servers, create and edit contexts, add servers, save credentials the auth form accepts, and read the live `service_info` JSON.
+
+```text
+${EMCP_PUBLIC_URL}/mcp
+```
+
 Copy the endpoint from `/servers`. It includes the type code and the instance id:
 
 ```text
@@ -75,6 +81,13 @@ User.find_by(email: "user1@emcp.local").api_key!
 ```
 
 Send `Authorization: Bearer tkn_usr_...`. The key authenticates as the instance owner.
+
+**OAuth 2.1** discovery, for the account MCP:
+
+- `/.well-known/oauth-authorization-server/mcp`
+- `/.well-known/oauth-protected-resource/mcp`
+
+The consent page is `/mcp/auth`. An API key works as the Bearer token and selects the key owner.
 
 **OAuth 2.1** discovery, per instance:
 
@@ -116,6 +129,8 @@ The operator UI splits **Servers** (`/servers`) and **Contexts** (`/contexts`). 
 Create a context, open it, attach the servers it should proxy. A Generic server can stand in for a remote MCP such as `https://wrks.it/mcp`. Pause a membership to keep it listed without exposing tools. Turn the context itself inactive to refuse proxied calls while MCP clients can still connect.
 
 The hub does not flatten child catalogs. Clients call `context_list_servers`, then `context_get_server` / `context_list_tools`, then `context_call_tool` with the child tool name and arguments. Identify a proxied server by numeric id, instance id (`hey-12`), or type code when it is unique in that context. See `servers/context/README.md`.
+
+`${EMCP_PUBLIC_URL}/mcp` is the account endpoint. `emcp_list_contexts` and `emcp_list_servers` cover the whole account. `emcp_create_context` / `emcp_update_context` edit a hub, and `emcp_add_context_server` attaches a server. `emcp_create_server` adds an instance; `emcp_configure_server` saves the auth-form fields and never returns secrets. `emcp_service_info` runs the live probe and returns the same JSON as the Service info panel. Browser login, QR pairing, and provider OAuth still finish on `/servers/<id>/auth`.
 
 ## Tests
 
