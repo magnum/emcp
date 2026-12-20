@@ -59,6 +59,8 @@ The account MCP manages this eMCP user: list contexts and servers, create and ed
 ${EMCP_PUBLIC_URL}/mcp
 ```
 
+Copy it from the user profile, `/users/<id>`.
+
 Copy the endpoint from `/servers`. It includes the type code and the instance id:
 
 ```text

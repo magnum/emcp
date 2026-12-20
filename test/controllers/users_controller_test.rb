@@ -18,6 +18,7 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "form[action=?]", test_email_user_path(@user)
     assert_select "button", text: "Send test email"
+    assert_select "input[value=?]", "#{Emcp.public_url}/mcp"
   end
 
   test "test email is delivered to that user" do

@@ -21,6 +21,10 @@
     </div>
   </div>
 
+  <div class="mb-8">
+    <%= render "mcp_servers/mcp_endpoint", url: "#{Emcp.public_url}/mcp" %>
+  </div>
+
   <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2">
     <div>
       <dt class="text-base font-medium text-gray-500"><%= t("activerecord.attributes.user.firstname") %></dt>
