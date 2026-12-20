@@ -91,7 +91,7 @@ module Emcp
           lines = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
-            "PRODID:-//EmCP//Apple Reminders//EN",
+            "PRODID:-//eMCP//Apple Reminders//EN",
             "BEGIN:VTODO",
             "UID:#{todo.fetch(:uid)}",
           ]

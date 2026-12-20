@@ -119,9 +119,9 @@ invocable: true
 argument-hint: "[command] [args...]"
 ---
 
-## EmCP MCP tools
+## eMCP MCP tools
 
-This skill documents the official `hey` CLI (v1.15.0). In EmCP, call the matching
+This skill documents the official `hey` CLI (v1.15.0). In eMCP, call the matching
 `hey_*` tools instead of shelling out. Command families map 1:1:
 
 | CLI | MCP tools |

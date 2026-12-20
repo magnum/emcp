@@ -34,7 +34,7 @@ module Emcp
             steps: [
               "Use the address you open in a browser. HTTPS is usually https://nas.local:5001 and HTTP is http://nas.local:5000.",
               "Enter a DSM account and password. The account's permissions are the permissions of every tool.",
-              "If the account uses 2-step verification, enter the current 6-digit code once. EmCP stores the device token DSM returns and will not ask again.",
+              "If the account uses 2-step verification, enter the current 6-digit code once. eMCP stores the device token DSM returns and will not ask again.",
               "Leave Verify TLS off when the NAS uses its own certificate. Turn it on for a certificate you trust.",
               "Leave Allow write off until you want File Station changes, download tasks, or user changes.",
             ],

@@ -2,9 +2,9 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for a Synology NAS through the DSM Web API. One instance is one NAS. EmCP signs in with `SYNO.API.Auth`, keeps the session, and calls File Station, Download Station, system, user, and any other `SYNO.*` API the account can reach.
+eMCP integration for a Synology NAS through the DSM Web API. One instance is one NAS. eMCP signs in with `SYNO.API.Auth`, keeps the session, and calls File Station, Download Station, system, user, and any other `SYNO.*` API the account can reach.
 
-The shape of the login and the service calls follows [mcp-server-synology](https://github.com/atom2ueki/mcp-server-synology). EmCP already owns the MCP session, so this integration does not proxy a second MCP server.
+The shape of the login and the service calls follows [mcp-server-synology](https://github.com/atom2ueki/mcp-server-synology). eMCP already owns the MCP session, so this integration does not proxy a second MCP server.
 
 ## MCP endpoint
 
@@ -27,9 +27,9 @@ Operator UI: `/servers/<id>/auth`
 | `SYNOLOGY_ALLOW_WRITE` | Type default is `false`. The instance checkbox `allow_write` gates mutating tools. |
 | `SYNOLOGY_TIMEOUT` | Per-request timeout in seconds (default `30`). |
 
-Login uses `session=webui` and `enable_syno_token=yes`. DSM 7.3 and later expect the returned token as `X-SYNO-TOKEN` on later calls. EmCP tries auth versions 7, 6, 3, then 2. The first 2FA login tries version 6 first, because that is the version that returns a device token. A redirect is refused. Put the final URL in `SYNOLOGY_URL`.
+Login uses `session=webui` and `enable_syno_token=yes`. DSM 7.3 and later expect the returned token as `X-SYNO-TOKEN` on later calls. eMCP tries auth versions 7, 6, 3, then 2. The first 2FA login tries version 6 first, because that is the version that returns a device token. A redirect is refused. Put the final URL in `SYNOLOGY_URL`.
 
-DSM error 106, 107, or 119 means the session is gone. EmCP logs in again and retries the call once.
+DSM error 106, 107, or 119 means the session is gone. eMCP logs in again and retries the call once.
 
 ## Read tools
 

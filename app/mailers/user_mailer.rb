@@ -6,7 +6,7 @@ class UserMailer < ApplicationMailer
 
     mail(
       to: user.email,
-      subject: "EmCP: test email",
+      subject: "eMCP: test email",
     )
   end
 end

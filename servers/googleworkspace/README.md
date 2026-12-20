@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for Google Docs, Sheets, Drive, and the rest of Workspace APIs exposed by the community [`googleworkspace/cli`](https://github.com/googleworkspace/cli) (`gws`). Typed tools cover common Docs/Sheets/Drive flows; Discovery-backed tools reach everything else.
+eMCP integration for Google Docs, Sheets, Drive, and the rest of Workspace APIs exposed by the community [`googleworkspace/cli`](https://github.com/googleworkspace/cli) (`gws`). Typed tools cover common Docs/Sheets/Drive flows; Discovery-backed tools reach everything else.
 
 ## MCP endpoint
 
@@ -24,11 +24,11 @@ gws auth export --unmasked
 
 Paste the exported JSON into `/servers/<id>/auth`. Leave the short-lived access token field empty: that token expires in about an hour and overrides the refresh-token file.
 
-If the Google Cloud OAuth consent screen is still in **Testing**, Google expires the refresh token after **7 days** and EmCP will show Not authenticated again. Publish the app (Publishing status: In production) for a durable token. Daily refresh keeps a *published* token from going idle (6 months); it does not extend Testing tokens.
+If the Google Cloud OAuth consent screen is still in **Testing**, Google expires the refresh token after **7 days** and eMCP will show Not authenticated again. Publish the app (Publishing status: In production) for a durable token. Daily refresh keeps a *published* token from going idle (6 months); it does not extend Testing tokens.
 
 Set `GOOGLE_WORKSPACE_PROJECT_ID` for quota / billing attribution (often missing from the export).
 
-Source of truth is the encrypted `mcp_servers.credentials` column. EmCP materializes `credentials.json` and `client_secret.json` under `storage/mcp/instances/<id>/gws/` at mode `0600` (directory `0700`) so `gws` can run. Those files are not the long-term store. A leftover `instances/<id>/credentials.json` from the type→instance migration is imported into the encrypted column and removed.
+Source of truth is the encrypted `mcp_servers.credentials` column. eMCP materializes `credentials.json` and `client_secret.json` under `storage/mcp/instances/<id>/gws/` at mode `0600` (directory `0700`) so `gws` can run. Those files are not the long-term store. A leftover `instances/<id>/credentials.json` from the type→instance migration is imported into the encrypted column and removed.
 
 `ServerAuthTokenRefreshJob` (every 90 minutes) plus hourly `EnsureServiceTokenRefreshJob` refresh the access token and persist the new payload back into the encrypted column. Testing-status Google apps still die after 7 days; publish the OAuth client.
 
@@ -67,7 +67,7 @@ The public Docs API has **no suggestion/review write mode** (`writeControl` only
 
 Optional `anchor_line` / `quoted_text` / `anchor` on create are best-effort. Google Workspace editor apps treat API-defined anchors as **unanchored** in the UI (comments still appear under All Comments). True paragraph pin-to-text like the Docs UI is not fully available via the Drive Comments API.
 
-`gws` builds its command tree from Google Discovery documents, so newly published methods can be used without changing EmCP. The CLI is community-driven and is not an officially supported Google product.
+`gws` builds its command tree from Google Discovery documents, so newly published methods can be used without changing eMCP. The CLI is community-driven and is not an officially supported Google product.
 
 ## Files
 

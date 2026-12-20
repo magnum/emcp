@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for [HEY](https://hey.com) email and related tools, backed by the official [`basecamp/hey-cli`](https://github.com/basecamp/hey-cli) **v1.15.0**. Also exposes the `hey://skill` resource (official CLI agent skill plus EmCP tool mapping).
+eMCP integration for [HEY](https://hey.com) email and related tools, backed by the official [`basecamp/hey-cli`](https://github.com/basecamp/hey-cli) **v1.15.0**. Also exposes the `hey://skill` resource (official CLI agent skill plus eMCP tool mapping).
 
 ## MCP endpoint
 
@@ -19,7 +19,7 @@ On your local computer, sign in to HEY in the browser, then import the credentia
 1. On your local computer, run: `mkdir -p "$HOME/hey-emcp" && HOME="$HOME/hey-emcp" HEY_NO_KEYRING=1 hey auth login`  
    The command opens the browser. Sign in to HEY there. The separate folder keeps this server session apart from the HEY login already stored on the computer.
 2. Copy `credentials.json` (access token + refresh token) and `install_id` from that login, then paste them into `/servers/<id>/auth`.
-3. Save credentials. EmCP schedules a weekly `hey auth refresh` when the credentials file has a refresh token.
+3. Save credentials. eMCP schedules a weekly `hey auth refresh` when the credentials file has a refresh token.
 
 **Fallback:** paste only `hey auth token --quiet`. That copies the access token without the refresh token, so HEY expires in about two weeks and you must authenticate again.
 

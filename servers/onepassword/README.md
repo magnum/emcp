@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for [1Password CLI](https://www.1password.dev/cli), authenticated
+eMCP integration for [1Password CLI](https://www.1password.dev/cli), authenticated
 with a [service account token](https://www.1password.dev/service-accounts/use-with-1password-cli)
 so the server does not need the 1Password desktop app.
 
@@ -17,11 +17,11 @@ Operator UI: `/servers/<id>/auth`
 ## Credentials
 
 1. On 1Password.com: **Developer → Service Accounts → Create**.
-2. Grant only the vaults EmCP should use (`read_items`, and `write_items` if you enable writes).
+2. Grant only the vaults eMCP should use (`read_items`, and `write_items` if you enable writes).
 3. Personal, Private, Employee, and the default Shared vault cannot be granted.
 4. Save the token when it is shown (once), then paste it on `/servers/<id>/auth`.
 
-The token is stored as `OP_SERVICE_ACCOUNT_TOKEN`. EmCP unsets `OP_CONNECT_HOST` /
+The token is stored as `OP_SERVICE_ACCOUNT_TOKEN`. eMCP unsets `OP_CONNECT_HOST` /
 `OP_CONNECT_TOKEN` for `op` so a leftover Connect config cannot override it.
 `OP_CONFIG_DIR` is created with mode `700` — `op` refuses a world-readable config directory.
 

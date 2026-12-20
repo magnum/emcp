@@ -140,7 +140,7 @@ func (s *Session) startPairing(ctx context.Context, client *whatsmeow.Client) er
 				}
 				s.failPairing(message)
 			case "err-client-outdated":
-				s.failPairing("WhatsApp rejected this companion as outdated. Redeploy EmCP so the bridge can use a current WhatsApp Web version.")
+				s.failPairing("WhatsApp rejected this companion as outdated. Redeploy eMCP so the bridge can use a current WhatsApp Web version.")
 			default:
 				if strings.HasPrefix(evt.Event, "err-") {
 					s.failPairing("WhatsApp pairing failed (" + evt.Event + ")")

@@ -22,7 +22,7 @@ module Emcp
         def auth_help_content
           {
             title: "Sign in to Jethr",
-            description: "EmCP signs in at POST /api/v1/auth/login/ with your Jethr email and password. " \
+            description: "eMCP signs in at POST /api/v1/auth/login/ with your Jethr email and password. " \
                          "The login response sets the session cookie. That session is stored on this instance " \
                          "and sent on later API calls. Leave the password blank to keep the one already saved.",
             steps: [

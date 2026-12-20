@@ -43,10 +43,10 @@ module Emcp
         def auth_help_content
           {
             title: "Connect Tessie",
-            description: "EmCP calls https://api.tessie.com with a token from the Tessie dashboard.",
+            description: "eMCP calls https://api.tessie.com with a token from the Tessie dashboard.",
             steps: [
               "Open https://dash.tessie.com/settings/api and generate an access token.",
-              "Paste it below. EmCP sends it as Authorization: Bearer.",
+              "Paste it below. eMCP sends it as Authorization: Bearer.",
               "Optional: set a default VIN. Otherwise tools use the first vehicle from GET /vehicles.",
               "Leave Allow write off until you want lock, climate, charge, and the other commands.",
             ],

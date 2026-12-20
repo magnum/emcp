@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for a [TeslaMate](https://github.com/teslamate-org/teslamate) PostgreSQL database. Connects **directly to Postgres** (no TeslaMate HTTP API) and exposes analytics reports as MCP tools.
+eMCP integration for a [TeslaMate](https://github.com/teslamate-org/teslamate) PostgreSQL database. Connects **directly to Postgres** (no TeslaMate HTTP API) and exposes analytics reports as MCP tools.
 
 SQL report definitions are adapted from [magnum/teslamate-mcp](https://github.com/magnum/teslamate-mcp) (MIT; originally [cobanov/teslamate-mcp](https://github.com/cobanov/teslamate-mcp)).
 

@@ -52,7 +52,7 @@ module Emcp
             steps: [
               "On your local computer, open Terminal and run the login command below. It opens the browser: sign in to HEY there. The command uses a separate folder so this server gets its own session, without touching the HEY login already stored on this computer.",
               "When the browser login finishes, run the two copy commands below. credentials.json contains both the access token and the refresh token.",
-              "Paste credentials.json and the install id into the fields below, then save. EmCP can then refresh HEY automatically.",
+              "Paste credentials.json and the install id into the fields below, then save. eMCP can then refresh HEY automatically.",
               "Do not paste only `hey auth token --quiet`. That copies the access token alone, without the refresh token, and the server will ask you to authenticate again in about two weeks.",
             ],
             commands: [

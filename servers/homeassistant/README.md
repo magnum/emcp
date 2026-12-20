@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for [Home Assistant](https://www.home-assistant.io/), backed by
+eMCP integration for [Home Assistant](https://www.home-assistant.io/), backed by
 [`home-assistant-cli`](https://github.com/home-assistant-ecosystem/home-assistant-cli) (`hass-cli`).
 
 ## MCP endpoint

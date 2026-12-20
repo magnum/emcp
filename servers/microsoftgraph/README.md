@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for the [Microsoft Graph API](https://learn.microsoft.com/en-us/graph/use-the-api) v1.0, focused on reading and updating a SharePoint site (site properties, lists, list items, and document libraries).
+eMCP integration for the [Microsoft Graph API](https://learn.microsoft.com/en-us/graph/use-the-api) v1.0, focused on reading and updating a SharePoint site (site properties, lists, list items, and document libraries).
 
 ## MCP endpoint
 
@@ -22,7 +22,7 @@ Operator UI: `/servers/<id>/auth`
 
 2. Delegated permissions: `offline_access`, `User.Read`, `Sites.Read.All`. To edit a site add `Sites.ReadWrite.All`. To edit modern pages add `SitePages.ReadWrite.All`. Then grant admin consent.
 3. Paste the tenant ID, application ID, and client secret in `/servers/<id>/auth`, then choose **Retrieve OAuth token**.
-4. EmCP stores the token response, including `refresh_token`, at `storage/mcp/instances/<id>/oauth_token.json`. Access tokens last about an hour and are refreshed automatically.
+4. eMCP stores the token response, including `refresh_token`, at `storage/mcp/instances/<id>/oauth_token.json`. Access tokens last about an hour and are refreshed automatically.
 
 Optional defaults: `MICROSOFTGRAPH_SITE_HOSTNAME` (`contoso.sharepoint.com`), `MICROSOFTGRAPH_SITE_PATH` (`sites/Marketing`), or `MICROSOFTGRAPH_SITE_ID`.
 

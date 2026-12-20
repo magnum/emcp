@@ -2,8 +2,8 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for a **personal Telegram account** over MTProto
-([gotd](https://github.com/gotd/td)), not the Bot API. EmCP talks to a small
+eMCP integration for a **personal Telegram account** over MTProto
+([gotd](https://github.com/gotd/td)), not the Bot API. eMCP talks to a small
 Go bridge over HTTP. The bridge keeps an encrypted session for this instance.
 
 ## MCP endpoint

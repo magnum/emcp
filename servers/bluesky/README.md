@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for the [Bluesky AT Protocol](https://docs.bsky.app/) (profiles, feeds, posts, search, graph, likes, notifications) via `Net::HTTP`.
+eMCP integration for the [Bluesky AT Protocol](https://docs.bsky.app/) (profiles, feeds, posts, search, graph, likes, notifications) via `Net::HTTP`.
 
 ## MCP endpoint
 
@@ -18,7 +18,7 @@ Operator UI: `/servers/<id>/auth`
 2. Paste your handle (or email) and app password into `/servers/<id>/auth`.
 3. Optional: set a custom PDS host if the account is not on `bsky.social`.
 
-EmCP calls `com.atproto.server.createSession`, stores access/refresh JWTs under `data/bluesky/credentials.env`, and refreshes on `401` or `400 ExpiredToken` / `InvalidToken` (AT Proto convention), falling back to a new `createSession` if refresh fails.
+eMCP calls `com.atproto.server.createSession`, stores access/refresh JWTs under `data/bluesky/credentials.env`, and refreshes on `401` or `400 ExpiredToken` / `InvalidToken` (AT Proto convention), falling back to a new `createSession` if refresh fails.
 
 ATProto OAuth (PAR/DPoP/client-metadata) is intentionally not used; app passwords remain the practical personal-bot path.
 

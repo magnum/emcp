@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for [Basecamp](https://basecamp.com), backed by the official [`basecamp/basecamp-cli`](https://github.com/basecamp/basecamp-cli) **v0.33.1**. Also exposes the `basecamp://skill` resource.
+eMCP integration for [Basecamp](https://basecamp.com), backed by the official [`basecamp/basecamp-cli`](https://github.com/basecamp/basecamp-cli) **v0.33.1**. Also exposes the `basecamp://skill` resource.
 
 ## MCP endpoint
 
@@ -19,7 +19,7 @@ On your local computer, sign in to Basecamp in the browser, then import the cred
 1. Find the numeric account ID (`https://3.basecamp.com/<account_id>/…` or `basecamp accounts list`).
 2. On your local computer, run `BASECAMP_NO_KEYRING=1 basecamp auth login`. The command opens the browser. Sign in to Basecamp there.
 3. Copy `~/.config/basecamp/credentials.json` (access token + refresh token) and paste it, with the account ID, into `/servers/<id>/auth`.
-4. Save credentials. EmCP schedules a weekly CLI refresh when the credentials file is present.
+4. Save credentials. eMCP schedules a weekly CLI refresh when the credentials file is present.
 
 **Fallback:** paste only `basecamp auth token --quiet`. That copies the access token without the refresh token, so Basecamp expires in about two weeks and you must authenticate again.
 
@@ -31,13 +31,13 @@ On your local computer, sign in to Basecamp in the browser, then import the cred
 | `BASECAMP_ACCOUNT_ID` | Default account ID |
 | `BASECAMP_ALLOW_WRITE` | Enable write tools |
 | `BASECAMP_TIMEOUT` | CLI timeout seconds (default `30`) |
-| `BASECAMP_NO_KEYRING` | Forced `1` for EmCP CLI invocations (file-backed credentials) |
+| `BASECAMP_NO_KEYRING` | Forced `1` for eMCP CLI invocations (file-backed credentials) |
 
 ## Project webhooks
 
 On the server page, **Link a project** lists Basecamp projects. Linking one runs `basecamp webhooks create` with this instance’s URL (`/servers/<id>/basecamp_events/<token>`) for `Comment` and `Message`. Unlinking deletes that Basecamp webhook. Campfire and pings are not webhook types.
 
-**Webhooks** on the same page are the outbound URLs. EmCP forwards each accepted event as JSON:
+**Webhooks** on the same page are the outbound URLs. eMCP forwards each accepted event as JSON:
 
 ```json
 {

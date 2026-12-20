@@ -28,14 +28,14 @@ module Emcp
             description: "Create a 1Password service account, copy the token when it is shown, then paste it below. The token is displayed only once.",
             steps: [
               "On 1Password.com open Developer and create a Service Account.",
-              "Grant only the vaults EmCP should see. Use read access, and write access only if this instance should change items.",
+              "Grant only the vaults eMCP should see. Use read access, and write access only if this instance should change items.",
               "Copy the token immediately. 1Password will not show it again.",
               "Paste the token below, then save.",
             ],
             commands: [
               {
                 label: "Optional: create a read-only service account from Terminal",
-                value: 'op service-account create "EmCP" --vault "Production:read_items"',
+                value: 'op service-account create "eMCP" --vault "Production:read_items"',
               },
             ],
             note: "Treat the token as a password. Personal, Private, Employee, and the default Shared vault cannot be granted to a service account. See https://www.1password.dev/service-accounts/use-with-1password-cli.",

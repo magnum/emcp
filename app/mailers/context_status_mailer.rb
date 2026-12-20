@@ -10,7 +10,7 @@ class ContextStatusMailer < ApplicationMailer
 
     mail(
       to: context.user.email,
-      subject: "EmCP: #{count} #{noun} disconnected in #{context.name}",
+      subject: "eMCP: #{count} #{noun} disconnected in #{context.name}",
     )
   end
 end

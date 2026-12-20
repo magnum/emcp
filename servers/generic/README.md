@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP proxy for a remote MCP server. The instance speaks MCP to the URL you configure and republishes that server's tools, so a [Context](../context/README.md) can forward them with the other servers in the bundle.
+eMCP proxy for a remote MCP server. The instance speaks MCP to the URL you configure and republishes that server's tools, so a [Context](../context/README.md) can forward them with the other servers in the bundle.
 
 Examples: `https://wrks.it/mcp` (static token) and `https://mcp.forecaster.biz/mcp` (MCP OAuth).
 
@@ -28,7 +28,7 @@ A blank key means `Authorization` for a header and `api_key` for a query string.
 
 ### MCP OAuth
 
-Save the MCP URL with Authentication set to MCP OAuth, then use **Connect with OAuth**. EmCP:
+Save the MCP URL with Authentication set to MCP OAuth, then use **Connect with OAuth**. eMCP:
 
 1. Discovers protected-resource metadata (401 `WWW-Authenticate` or `/.well-known/oauth-protected-resource`)
 2. Loads the authorization server metadata

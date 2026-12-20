@@ -16,7 +16,7 @@ module Emcp
         class InvalidGrant < Error; end
         class TransientError < Error; end
 
-        USER_AGENT = "EmCP"
+        USER_AGENT = "eMCP"
         DEFAULT_SCOPES = "openid profile email offline_access"
         OFFLINE_SCOPE = "offline_access"
         AUTH_METHODS = %w[none client_secret_post client_secret_basic].freeze
@@ -84,7 +84,7 @@ module Emcp
           raise Error, "redirect_uri is required" if redirect.empty?
 
           body = {
-            "client_name" => "EmCP",
+            "client_name" => "eMCP",
             "client_uri" => Emcp.public_url,
             "redirect_uris" => [ redirect ],
             "grant_types" => [ "authorization_code", "refresh_token" ],

@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for the [Toggl Track API v9](https://engineering.toggl.com/docs/track/) (me, organizations, workspaces, projects, tags, time entries) via `Net::HTTP`.
+eMCP integration for the [Toggl Track API v9](https://engineering.toggl.com/docs/track/) (me, organizations, workspaces, projects, tags, time entries) via `Net::HTTP`.
 
 ## MCP endpoint
 
@@ -18,11 +18,11 @@ Operator UI: `/servers/<id>/auth`
 2. Note your **organization ID** and **workspace ID**.
 3. Paste them into `/servers/<id>/auth`.
 
-EmCP authenticates with HTTP Basic Auth as `token:api_token` (username = API token, password literal `api_token`), as documented by Toggl.
+eMCP authenticates with HTTP Basic Auth as `token:api_token` (username = API token, password literal `api_token`), as documented by Toggl.
 
 ## Security note
 
-Toggl returns `api_token` fields in cleartext on some profile/workspace payloads. The EmCP HTTP client **redacts** nested `api_token` values to `[REDACTED]` before tool results are returned to MCP clients, so tokens do not leak into conversation context.
+Toggl returns `api_token` fields in cleartext on some profile/workspace payloads. The eMCP HTTP client **redacts** nested `api_token` values to `[REDACTED]` before tool results are returned to MCP clients, so tokens do not leak into conversation context.
 
 ## Environment
 
@@ -36,7 +36,7 @@ Toggl returns `api_token` fields in cleartext on some profile/workspace payloads
 
 ## Auth status
 
-The operator UI badge probes `GET /workspaces/:id` when `TOGGLTRACK_WORKSPACE_ID` is set (workspace/org API quota). It falls back to `GET /me` only if no workspace is configured (`/me` is capped at ~30 req/hour). EmCP caches the probe for 10 minutes; the refresh button forces a new check.
+The operator UI badge probes `GET /workspaces/:id` when `TOGGLTRACK_WORKSPACE_ID` is set (workspace/org API quota). It falls back to `GET /me` only if no workspace is configured (`/me` is capped at ~30 req/hour). eMCP caches the probe for 10 minutes; the refresh button forces a new check.
 
 ## Tools
 

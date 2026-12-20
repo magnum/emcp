@@ -53,12 +53,12 @@ module Emcp
         def auth_help_content
           {
             title: "Authorize Twitter / X",
-            description: "Create an X app, paste its OAuth 2.0 client ID and secret below, then sign in with Retrieve OAuth token. EmCP keeps the refresh token and renews the access token automatically.",
+            description: "Create an X app, paste its OAuth 2.0 client ID and secret below, then sign in with Retrieve OAuth token. eMCP keeps the refresh token and renews the access token automatically.",
             steps: [
               "In the X Developer Portal, open your app and then User authentication settings.",
               "Enable OAuth 2.0. Set App type to Web App, Automated App or Bot.",
               "Set permissions to Read. Use Read and write only if this instance should post or change data.",
-              "Paste the callback URL shown below as the Callback URI. Also set Website URL to your EmCP public URL.",
+              "Paste the callback URL shown below as the Callback URI. Also set Website URL to your eMCP public URL.",
               "Copy the OAuth 2.0 Client ID and Client Secret. Do not use the old API Key or Consumer Key.",
               "Paste the client ID and client secret into the fields below.",
               "Choose Retrieve OAuth token and sign in to X.",

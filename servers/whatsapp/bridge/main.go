@@ -1,4 +1,4 @@
-// WhatsApp Web companion HTTP bridge for EmCP.
+// WhatsApp Web companion HTTP bridge for eMCP.
 // Based on https://github.com/lharries/whatsapp-mcp (MIT) and whatsmeow.
 package main
 

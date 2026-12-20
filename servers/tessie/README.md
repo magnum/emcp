@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for [Tessie](https://www.tessie.com) vehicles, using the [Tessie API](https://developer.tessie.com). Reads use Tessie's cached vehicle state and do not wake the car. Commands wake it when it is asleep.
+eMCP integration for [Tessie](https://www.tessie.com) vehicles, using the [Tessie API](https://developer.tessie.com). Reads use Tessie's cached vehicle state and do not wake the car. Commands wake it when it is asleep.
 
 ## MCP endpoint
 
@@ -37,13 +37,13 @@ Distances requested from Tessie are kilometers, temperatures Celsius, and tire p
 | `tessie_get_charges` | `GET /{vin}/charges` with `from`, `to`, and `limit` |
 | `tessie_get_tire_pressure` | `GET /{vin}/tire_pressure?pressure_format=bar` |
 
-Reads are cached in EmCP for 20 seconds. `from` and `to` accept ISO 8601 or a Unix timestamp.
+Reads are cached in eMCP for 20 seconds. `from` and `to` accept ISO 8601 or a Unix timestamp.
 
 ## Command tools
 
 These are registered even when writes are off. Calling one then returns `write method disabled`. Set **Allow write** on the instance to enable them.
 
-Each command sends `wait_for_completion=true` and `max_attempts=3` (Tessie's retry parameter; the maximum is 3). If `GET /{vin}/status` is not `awake`, EmCP calls `POST /{vin}/wake` first.
+Each command sends `wait_for_completion=true` and `max_attempts=3` (Tessie's retry parameter; the maximum is 3). If `GET /{vin}/status` is not `awake`, eMCP calls `POST /{vin}/wake` first.
 
 | Tool | API |
 | --- | --- |

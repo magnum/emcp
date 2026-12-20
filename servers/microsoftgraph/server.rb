@@ -28,7 +28,7 @@ module Emcp
         def auth_help_content
           {
             title: "Authorize Microsoft Graph",
-            description: "Register a Microsoft Entra app, paste its IDs below, then sign in with Retrieve OAuth token. EmCP keeps the refresh token and renews the access token automatically.",
+            description: "Register a Microsoft Entra app, paste its IDs below, then sign in with Retrieve OAuth token. eMCP keeps the refresh token and renews the access token automatically.",
             steps: [
               "In Microsoft Entra, register an app. Use your tenant only, or any organizational directory.",
               "Add the callback URL shown below as a Web redirect URI.",

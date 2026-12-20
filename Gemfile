@@ -104,6 +104,6 @@ gem "heroicon"
 gem "httparty"
 gem "resend"
 
-# EmCP MCP host
+# eMCP MCP host
 gem "mcp", "~> 0.25"
 gem "toml-rb", "~> 4.0"

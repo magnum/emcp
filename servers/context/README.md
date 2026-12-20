@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-A Context is a hub: one MCP URL that proxies a bundle of your other EmCP servers (house, work, a project). MCP clients configure this connector instead of attaching HEY, Home Assistant, TeslaMate, and the rest one by one.
+A Context is a hub: one MCP URL that proxies a bundle of your other eMCP servers (house, work, a project). MCP clients configure this connector instead of attaching HEY, Home Assistant, TeslaMate, and the rest one by one.
 
 It is an `McpServer` of type `context`. It is **not** provisioned with the default catalog. Nested contexts are not allowed; only proxyable (non-context) instances of the same user can be members.
 
@@ -12,7 +12,7 @@ It is an `McpServer` of type `context`. It is **not** provisioned with the defau
 ${EMCP_PUBLIC_URL}/context/<id>/mcp
 ```
 
-Operator UI: `/contexts` (create), then `/servers/<id>` (memberships). Auth for MCP clients is the usual EmCP OAuth — there is no third-party login.
+Operator UI: `/contexts` (create), then `/servers/<id>` (memberships). Auth for MCP clients is the usual eMCP OAuth — there is no third-party login.
 
 OAuth 2.1 discovery:
 

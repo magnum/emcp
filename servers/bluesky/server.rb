@@ -24,13 +24,13 @@ module Emcp
             title: "Authorize Bluesky",
             description: "Create a Bluesky app password, then paste your handle and that app password below. Use the app password, not your account password.",
             steps: [
-              "Open Bluesky Settings → App Passwords and create a password for EmCP.",
+              "Open Bluesky Settings → App Passwords and create a password for eMCP.",
               "Paste your handle or email, and the app password, into the fields below.",
               "Optional: set the PDS host only if the account is not on bsky.social.",
               "Save credentials.",
             ],
             commands: [],
-            note: "Treat the app password as a password. EmCP stores the session and renews it automatically.",
+            note: "Treat the app password as a password. eMCP stores the session and renews it automatically.",
           }
         end
 

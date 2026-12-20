@@ -16,7 +16,7 @@ module Emcp
         def self.default_service_token_refresh_in_minutes = 1_320
 
         # :a = full write on that resource (create/modify/delete). :r = read-only.
-        # EmCP write tools still require FATTUREINCLOUD_ALLOW_WRITE=true.
+        # eMCP write tools still require FATTUREINCLOUD_ALLOW_WRITE=true.
         # Override with FATTUREINCLOUD_OAUTH_SCOPES if needed; re-authorize after changes.
         DEFAULT_SCOPES = [
           "entity.clients:a",
@@ -53,7 +53,7 @@ module Emcp
         def auth_help_content
           {
             title: "Authorize Fatture in Cloud",
-            description: "Create a Fatture in Cloud app, paste its client ID and secret below, then sign in with Retrieve OAuth token. EmCP keeps the refresh token and renews the access token automatically.",
+            description: "Create a Fatture in Cloud app, paste its client ID and secret below, then sign in with Retrieve OAuth token. eMCP keeps the refresh token and renews the access token automatically.",
             steps: [
               "In Fatture in Cloud, create or open the developer app and copy the client ID and client secret.",
               "Add the callback URL shown below to that app.",
@@ -62,7 +62,7 @@ module Emcp
               "Optional: paste the default company ID, then save.",
             ],
             commands: [],
-            note: "Access tokens expire in about 24 hours. EmCP refreshes them with the refresh token, which lasts about a year. Do not paste only an access token unless you are replacing a saved one.",
+            note: "Access tokens expire in about 24 hours. eMCP refreshes them with the refresh token, which lasts about a year. Do not paste only an access token unless you are replacing a saved one.",
           }
         end
 

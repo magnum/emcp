@@ -24,14 +24,14 @@ module Emcp
             "Use shopify_shop, shopify_products, shopify_orders, and shopify_locations to read it. " \
             "Use shopify_graphql for any other Admin API operation. " \
             "Mutations stay disabled unless SHOPIFY_ALLOW_WRITE=true. " \
-            "Create another EmCP instance to manage a second store."
+            "Create another eMCP instance to manage a second store."
         end
 
         def auth_help_content
           {
             title: "Authorize a Shopify store",
             description: "Create a Shopify app in the Dev Dashboard and install it on a store you can access. " \
-                         "Each EmCP instance holds one store.",
+                         "Each eMCP instance holds one store.",
             steps: [
               "Copy the store domain as *.myshopify.com, for example cool-store.myshopify.com.",
               "In the Shopify Dev Dashboard, create an app and copy the client ID and client secret.",
@@ -42,7 +42,7 @@ module Emcp
             ],
             commands: [],
             note: "Tokens are stored under storage/mcp/instances/<id>/oauth_token.json. " \
-                  "EmCP requests expiring offline tokens and refreshes them. " \
+                  "eMCP requests expiring offline tokens and refreshes them. " \
                   "See https://shopify.dev/docs/apps/build/authentication-authorization/get-access-tokens/auth-code-grant.",
           }
         end

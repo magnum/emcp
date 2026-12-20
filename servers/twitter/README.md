@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for the [X API v2](https://developer.x.com/en/docs/twitter-api) (users, posts, timelines, search, likes, follows, bookmarks) via `Net::HTTP` and OAuth 2.0 user context.
+eMCP integration for the [X API v2](https://developer.x.com/en/docs/twitter-api) (users, posts, timelines, search, likes, follows, bookmarks) via `Net::HTTP` and OAuth 2.0 user context.
 
 ## MCP endpoint
 
@@ -18,7 +18,7 @@ Operator UI: `/servers/<id>/auth`
 2. Open the app → **User authentication settings** (this section must be enabled explicitly):
    - OAuth 2.0: on
    - Type of App: **Web App, Automated App or Bot** (confidential client)
-   - App permissions: **Read and write** (needed for EmCP’s default scopes)
+   - App permissions: **Read and write** (needed for eMCP’s default scopes)
    - Callback URI / Redirect URL — exact match:
 
 ```text
@@ -33,7 +33,7 @@ ${EMCP_PUBLIC_URL}/servers/twitter/<id>/oauth_callback
    Do **not** use the legacy API Key / API Secret (OAuth 1.0a) here.
 4. Click **Retrieve OAuth token**.
 
-EmCP uses authorization code + PKCE. The token response (including `refresh_token`) is stored under:
+eMCP uses authorization code + PKCE. The token response (including `refresh_token`) is stored under:
 
 ```text
 storage/mcp/instances/<id>/oauth_token.json
@@ -41,9 +41,9 @@ storage/mcp/instances/<id>/oauth_token.json
 
 ### “Something went wrong / weren’t able to give access”
 
-That message is returned by **X**, before EmCP sees the callback. Checklist:
+That message is returned by **X**, before eMCP sees the callback. Checklist:
 
-1. Callback URI in the portal is an **exact** copy of the URL EmCP shows (scheme, host, path).
+1. Callback URI in the portal is an **exact** copy of the URL eMCP shows (scheme, host, path).
 2. User authentication settings are saved (OAuth 2.0 + Web App + Website URL).
 3. App permissions match requested scopes (defaults include write/like/follow/bookmark).
 4. You are logged into X in the same browser; try a private window without privacy blockers.
@@ -70,7 +70,7 @@ TWITTER_OAUTH_SCOPES=tweet.read users.read offline.access
 
 ## Media
 
-Uploads use the [X API v2 media endpoints](https://docs.x.com/x-api/media/introduction) with the same user token. The API expects `media.write`, but the X console scope list for this app does not include it. EmCP does not request that scope, because X rejects the whole login when any requested scope is missing from the app. Upload stays unavailable until the console offers `media.write`.
+Uploads use the [X API v2 media endpoints](https://docs.x.com/x-api/media/introduction) with the same user token. The API expects `media.write`, but the X console scope list for this app does not include it. eMCP does not request that scope, because X rejects the whole login when any requested scope is missing from the app. Upload stays unavailable until the console offers `media.write`.
 
 `twitter_media_upload` accepts an `https` `url`, or `data_base64` plus `mime_type`. Optional `media_category` is `tweet_image`, `tweet_gif`, or `tweet_video` (inferred from the MIME type). Optional `alt_text` is sent to `POST /2/media/metadata`.
 

@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for iCloud Reminders over CalDAV. The host signs in with an Apple ID and an [app-specific password](https://support.apple.com/en-us/102654) and talks to `https://caldav.icloud.com`. No Mac and no Reminders app are involved, so this runs on the Linux server.
+eMCP integration for iCloud Reminders over CalDAV. The host signs in with an Apple ID and an [app-specific password](https://support.apple.com/en-us/102654) and talks to `https://caldav.icloud.com`. No Mac and no Reminders app are involved, so this runs on the Linux server.
 
 Apple does not publish a REST API for Reminders. CalDAV (`VTODO`, RFC 4791) is the remote protocol. Since iOS 13, reminder lists that were upgraded to the current format stay on Apple's newer store and are not returned here. If discovery finds zero lists, that limit is the usual reason.
 

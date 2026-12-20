@@ -14,7 +14,7 @@ Operator UI: `/servers/<id>/auth`
 
 ## Credentials
 
-The admin login is `POST https://backend.jethr.com/api/v1/auth/login/` with email and password. The response sets the `sessionid` cookie and the `csrftoken` cookie. EmCP stores both, plus a bearer token when the JSON body includes one, and sends them on later calls.
+The admin login is `POST https://backend.jethr.com/api/v1/auth/login/` with email and password. The response sets the `sessionid` cookie and the `csrftoken` cookie. eMCP stores both, plus a bearer token when the JSON body includes one, and sends them on later calls.
 
 1. On `/servers/<id>/auth`, enter the Jethr email, password, and company id (`112` in `#/112/...`). Leave the security code blank and save.
 2. Jethr sends a 6-character code by email. Paste it into **Codice di sicurezza** and save again. That calls `POST /api/v1/auth/validate_mfa_otp/`.

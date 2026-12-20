@@ -12,7 +12,7 @@ module Emcp
 
         def instructions
           "This Context MCP is a hub. It does not talk to a third-party API; it forwards " \
-            "to the EmCP servers you attached (HEY, Home Assistant, TeslaMate, …). " \
+            "to the eMCP servers you attached (HEY, Home Assistant, TeslaMate, …). " \
             "Workflow: context_list_servers → context_get_server / context_list_tools → " \
             "context_call_tool. Identify a proxied server by id, instance id (hey-12), " \
             "or type code when it is unique in this context. Inactive contexts and " \
@@ -22,7 +22,7 @@ module Emcp
         def auth_help_content
           {
             title: "Context has no provider login",
-            description: "MCP clients authenticate to this Context with the usual EmCP OAuth. " \
+            description: "MCP clients authenticate to this Context with the usual eMCP OAuth. " \
                          "Attach the servers this hub should proxy from the Context page.",
             steps: [
               "Open the Context page and add the MCP servers for this bundle (house, work, …).",

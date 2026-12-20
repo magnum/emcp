@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Extends EmCP-issued MCP client OAuth access/refresh TTLs when
+# Extends eMCP-issued MCP client OAuth access/refresh TTLs when
 # mcp_servers.token_refresh_in_minutes is set. Does not touch provider tokens.
 class EmcpAuthTokenRefreshJob < ApplicationJob
   queue_as :default

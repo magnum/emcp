@@ -25,10 +25,10 @@ module Emcp
         def auth_help_content
           {
             title: "Connect Apple Reminders",
-            description: "EmCP signs in to iCloud CalDAV with an Apple ID and an app-specific password. No Mac is required.",
+            description: "eMCP signs in to iCloud CalDAV with an Apple ID and an app-specific password. No Mac is required.",
             steps: [
               "Turn on two-factor authentication for the Apple Account.",
-              "Open https://account.apple.com → Sign-In and Security → App-Specific Passwords and generate one for EmCP.",
+              "Open https://account.apple.com → Sign-In and Security → App-Specific Passwords and generate one for eMCP.",
               "Paste the Apple ID and that password below. Leave the password blank to keep the saved one.",
               "Optional: set a default list. Create uses it when the call omits a list.",
               "Leave Allow write off until you want create, update, and delete.",

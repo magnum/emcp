@@ -1,4 +1,4 @@
-# EmCP
+# eMCP
 
 Self-hosted [Model Context Protocol](https://modelcontextprotocol.io/) host on **Rails 8** (Ruby 4.0.10, see `mise.toml`).
 

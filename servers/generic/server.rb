@@ -20,7 +20,7 @@ module Emcp
         def self.default_service_token_refresh_in_minutes = 45
 
         def instructions
-          "This server forwards a remote MCP endpoint into EmCP so a Context can proxy it. " \
+          "This server forwards a remote MCP endpoint into eMCP so a Context can proxy it. " \
             "Authentication is either a static token / API key, or MCP OAuth (discovery, PKCE, " \
             "dynamic client registration when the remote supports it). " \
             "Remote tools stay disabled until allow_write is on for this instance, " \
@@ -37,7 +37,7 @@ module Emcp
               "Paste the remote MCP URL, including the MCP path, for example https://mcp.forecaster.biz/mcp.",
               "Set Authentication to Token / API key, or to MCP OAuth.",
               "For a token: choose Header or Query string, paste the token, then Save credentials.",
-              "For OAuth: choose Connect with OAuth and sign in on the remote site. EmCP stores the access token and the refresh token when the remote issues one.",
+              "For OAuth: choose Connect with OAuth and sign in on the remote site. eMCP stores the access token and the refresh token when the remote issues one.",
               "Turn on Allow write only if this instance should forward write tools.",
             ],
             note: "After the remote tool list changes, use Refresh tools. OAuth renews the access token automatically when a refresh token is available.",
@@ -103,7 +103,7 @@ module Emcp
         def provider_oauth_submit_label = "Connect with OAuth"
 
         def provider_oauth_callback_help
-          "EmCP registers this redirect URI through dynamic client registration when the remote " \
+          "eMCP registers this redirect URI through dynamic client registration when the remote " \
             "authorization server supports it. Keep the URL stable for this instance."
         end
 

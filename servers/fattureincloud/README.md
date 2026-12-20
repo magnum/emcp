@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for [Fatture in Cloud](https://www.fattureincloud.it/) API v2 (companies, archive, invoices, clients, suppliers) using `Net::HTTP` — no CLI binary.
+eMCP integration for [Fatture in Cloud](https://www.fattureincloud.it/) API v2 (companies, archive, invoices, clients, suppliers) using `Net::HTTP` — no CLI binary.
 
 ## MCP endpoint
 
@@ -26,18 +26,18 @@ Operator UI: `/servers/<id>/auth`
    The auth form prints this URL for the instance. `<id>` is the numeric instance id.
 3. In `/servers/<id>/auth`, choose **Retrieve OAuth token** (you are already signed in to the operator UI).
 4. Complete the Fatture consent screen. The browser returns to the callback above. That route is public (no operator session); security is the one-time `state` (TTL 10 minutes). Do not reuse an old callback URL.
-5. EmCP exchanges the code, can auto-save the access token, and stores the OAuth JSON (including `refresh_token`) on the instance:
+5. eMCP exchanges the code, can auto-save the access token, and stores the OAuth JSON (including `refresh_token`) on the instance:
 
    ```text
    storage/mcp/instances/<id>/oauth_token.json
    ```
 
-   Access tokens expire in about **24 hours**. On HTTP 401 EmCP automatically exchanges
+   Access tokens expire in about **24 hours**. On HTTP 401 eMCP automatically exchanges
    `FATTUREINCLOUD_REFRESH_TOKEN` (~1 year from last refresh) for a new access + refresh pair
    and persists them. Keep `FATTUREINCLOUD_CLIENT_ID` / `FATTUREINCLOUD_CLIENT_SECRET`
    configured so refresh can run.
 
-   If auto-save fails, the callback page lets you paste the access token (and optional full JSON including `refresh_token`) back into EmCP.
+   If auto-save fails, the callback page lets you paste the access token (and optional full JSON including `refresh_token`) back into eMCP.
 
 Optional: set a default `FATTUREINCLOUD_COMPANY_ID` for company-scoped tools.
 
@@ -54,11 +54,11 @@ Optional: set a default `FATTUREINCLOUD_COMPANY_ID` for company-scoped tools.
 | `FATTUREINCLOUD_ALLOW_WRITE` | Enable write tools (`true` required for create/modify/delete) |
 | `FATTUREINCLOUD_TIMEOUT` | HTTP timeout seconds (default `30`) |
 
-Default OAuth scopes are set in EmCP’s authorize URL — not in Fatture in Cloud’s “Utenti e Permessi” (that page is for sub-users). After changing scopes, **re-run Retrieve OAuth token**; the existing token keeps the old whitelist.
+Default OAuth scopes are set in eMCP’s authorize URL — not in Fatture in Cloud’s “Utenti e Permessi” (that page is for sub-users). After changing scopes, **re-run Retrieve OAuth token**; the existing token keeps the old whitelist.
 
 Write access needs **both**:
 1. OAuth scopes with `:a` (below)
-2. `FATTUREINCLOUD_ALLOW_WRITE=true` (EmCP gate)
+2. `FATTUREINCLOUD_ALLOW_WRITE=true` (eMCP gate)
 
 ```text
 entity.clients:a entity.suppliers:a

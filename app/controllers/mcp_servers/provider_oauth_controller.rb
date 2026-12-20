@@ -87,7 +87,7 @@ module McpServers
       case code
       when "invalid_scope"
         "X rejected the OAuth scopes (#{detail}). In the Developer Portal set App permissions to " \
-          "match the scopes EmCP requests (Read for the default set; Read and write if you enabled " \
+          "match the scopes eMCP requests (Read for the default set; Read and write if you enabled " \
           "TWITTER_ALLOW_WRITE or custom TWITTER_OAUTH_SCOPES). You can also set a minimal " \
           "TWITTER_OAUTH_SCOPES=tweet.read users.read offline.access to test."
       else

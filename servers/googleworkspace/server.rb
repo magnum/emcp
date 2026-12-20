@@ -47,7 +47,7 @@ module Emcp
             steps: [
               "On your local computer, run the setup command below. It creates or selects the Google Cloud project and enables the Workspace APIs.",
               "In Google Cloud, open the OAuth consent screen and set Publishing status to In production. Testing tokens die after 7 days.",
-              "Run the login command below. It opens the browser: sign in with the Google account EmCP should use.",
+              "Run the login command below. It opens the browser: sign in with the Google account eMCP should use.",
               "Export the credentials JSON. Paste only the JSON object, including the refresh token.",
               "Copy the Google Cloud project ID, then paste the JSON and the project ID into the fields below.",
               "Leave the short-lived access token field empty. That token expires in about an hour and overrides the refresh-token file.",
@@ -591,14 +591,14 @@ module Emcp
           define_tool(
             name: "googleworkspace_drive_comments_list",
             description: "List Drive comments on a file (Google Docs, Sheets, etc.). " \
-                         "Requires a fields mask; EmCP supplies a useful default.",
+                         "Requires a fields mask; eMCP supplies a useful default.",
             properties: {
               file_id: string_prop("Drive file ID (same as Docs document ID for Google Docs)"),
               include_deleted: boolean_prop("Include deleted comments"),
               page_size: integer_prop("Maximum comments per page (max 100)"),
               page_token: string_prop("Pagination token"),
               start_modified_time: string_prop("RFC 3339 lower bound for modifiedTime"),
-              fields: string_prop("Response field mask (required by Drive; EmCP default if omitted)"),
+              fields: string_prop("Response field mask (required by Drive; eMCP default if omitted)"),
             },
             required: ["file_id"],
           ) do |file_id:, include_deleted: nil, page_size: nil, page_token: nil, start_modified_time: nil, fields: nil|
@@ -624,7 +624,7 @@ module Emcp
               file_id: string_prop("Drive file ID"),
               comment_id: string_prop("Comment ID"),
               include_deleted: boolean_prop("Include deleted comment content"),
-              fields: string_prop("Response field mask (required by Drive; EmCP default if omitted)"),
+              fields: string_prop("Response field mask (required by Drive; eMCP default if omitted)"),
             },
             required: %w[file_id comment_id],
           ) do |file_id:, comment_id:, include_deleted: nil, fields: nil|
@@ -658,10 +658,10 @@ module Emcp
                 "Workspace UIs may still show the comment as unanchored.",
               ),
               anchor: {
-                description: "Drive comment anchor as a JSON string, or an object that EmCP " \
+                description: "Drive comment anchor as a JSON string, or an object that eMCP " \
                              "serializes to JSON (overrides anchor_line).",
               },
-              fields: string_prop("Response field mask (required by Drive; EmCP default if omitted)"),
+              fields: string_prop("Response field mask (required by Drive; eMCP default if omitted)"),
             },
             required: %w[file_id content],
             write: true,
@@ -690,7 +690,7 @@ module Emcp
               comment_id: string_prop("Parent comment ID"),
               content: string_prop("Plain-text reply (required unless action alone is enough)"),
               action: string_prop("Optional reply action: resolve or reopen"),
-              fields: string_prop("Response field mask (EmCP default if omitted)"),
+              fields: string_prop("Response field mask (eMCP default if omitted)"),
             },
             required: %w[file_id comment_id],
             write: true,

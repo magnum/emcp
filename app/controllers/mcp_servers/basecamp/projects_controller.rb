@@ -17,7 +17,7 @@ module McpServers
 
       def create
         project = @server.link_basecamp_project!(**project_params)
-        redirect_to @server, notice: "Linked #{project.name}. Basecamp will post comments and messages to EmCP."
+        redirect_to @server, notice: "Linked #{project.name}. Basecamp will post comments and messages to eMCP."
       rescue StandardError => e
         redirect_to mcp_server_basecamp_projects_path(@server), alert: e.message
       end

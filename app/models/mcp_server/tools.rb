@@ -165,7 +165,7 @@ module McpServer::Tools
 
     define_tool(
       name: "emcp_service_info",
-      description: "EmCP info for this instance. service_state is connected only after authentication and a live read-only call to the upstream service.",
+      description: "eMCP info for this instance. service_state is connected only after authentication and a live read-only call to the upstream service.",
     ) { api_response(persist_service_probe!) }
   end
 

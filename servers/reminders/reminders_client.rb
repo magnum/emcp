@@ -383,7 +383,7 @@ module Emcp
           uri = URI(url)
           raise Error, "iCloud CalDAV only talks to icloud.com" unless icloud_host?(uri)
 
-          headers = { "User-Agent" => "EmCP", "Authorization" => basic_auth }.merge(headers)
+          headers = { "User-Agent" => "eMCP", "Authorization" => basic_auth }.merge(headers)
           response = @transport ? transport_response(method, url, headers, body) : http_response(method, uri, headers, body)
           status = response[:status].to_i
           if status.between?(300, 399)

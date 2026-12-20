@@ -463,7 +463,7 @@ module Emcp
 
         def redirect_message(what, status)
           "#{what} returned HTTP #{status}, a redirect. " \
-            "EmCP does not follow it. Set SYNOLOGY_URL to the final https://host:5001 address."
+            "eMCP does not follow it. Set SYNOLOGY_URL to the final https://host:5001 address."
         end
 
         def cgi_for(api)

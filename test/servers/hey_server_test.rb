@@ -280,7 +280,7 @@ class HeyServerTest < ActiveSupport::TestCase
     assert_includes text, "hey thread read"
     assert_includes text, "hey search"
     assert_includes text, "hey account list"
-    assert_includes text, "EmCP MCP tools"
+    assert_includes text, "eMCP MCP tools"
     assert_includes text, "v1.15.0"
     assert_includes text, "hey thread list"
     assert_includes text, "hey message delete"

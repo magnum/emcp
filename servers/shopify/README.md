@@ -2,9 +2,9 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for one Shopify store through the [GraphQL Admin API](https://shopify.dev/docs/api/admin-graphql/2026-10). Each instance is one store you can access. Add another instance for another store.
+eMCP integration for one Shopify store through the [GraphQL Admin API](https://shopify.dev/docs/api/admin-graphql/2026-10). Each instance is one store you can access. Add another instance for another store.
 
-This is store management, not the [Shopify AI Toolkit](https://shopify.dev/docs/apps/build/ai-toolkit). That toolkit runs Shopify CLI on your machine. EmCP calls the Admin API from the host, with a token from the store install.
+This is store management, not the [Shopify AI Toolkit](https://shopify.dev/docs/apps/build/ai-toolkit). That toolkit runs Shopify CLI on your machine. eMCP calls the Admin API from the host, with a token from the store install.
 
 ## MCP endpoint
 
@@ -24,7 +24,7 @@ Operator UI: `/servers/<id>/auth`
    ```
 
 3. On the auth form, set the store domain (`your-store.myshopify.com`), client ID, and secret, then choose **Retrieve OAuth token** and approve the app on that store.
-4. EmCP stores the expiring offline token, including `refresh_token`, at `storage/mcp/instances/<id>/oauth_token.json` and refreshes it.
+4. eMCP stores the expiring offline token, including `refresh_token`, at `storage/mcp/instances/<id>/oauth_token.json` and refreshes it.
 
 ## Environment
 
@@ -40,7 +40,7 @@ Operator UI: `/servers/<id>/auth`
 | `SHOPIFY_ALLOW_WRITE` | Allow GraphQL mutations |
 | `SHOPIFY_TIMEOUT` | HTTP timeout seconds (default `30`) |
 
-Default read scopes: `read_products`, `read_orders`, `read_inventory`, `read_locations`, `read_content`. With writes enabled, EmCP also requests `write_products`, `write_orders`, `write_inventory`, `write_content`. Turn on **Allow write** for the instance before Retrieve OAuth token, then approve the app again if the scopes change.
+Default read scopes: `read_products`, `read_orders`, `read_inventory`, `read_locations`, `read_content`. With writes enabled, eMCP also requests `write_products`, `write_orders`, `write_inventory`, `write_content`. Turn on **Allow write** for the instance before Retrieve OAuth token, then approve the app again if the scopes change.
 
 ## Tools
 

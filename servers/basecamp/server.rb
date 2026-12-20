@@ -35,7 +35,7 @@ module Emcp
               "Find the numeric account ID in a Basecamp URL, for example https://3.basecamp.com/1234567/…, or run the account command below.",
               "On your local computer, open Terminal and run the login command below. It opens the browser: sign in to Basecamp there.",
               "When the browser login finishes, copy credentials.json. That file contains both the access token and the refresh token.",
-              "Paste the account ID and credentials.json into the fields below, then save. EmCP can then refresh Basecamp automatically.",
+              "Paste the account ID and credentials.json into the fields below, then save. eMCP can then refresh Basecamp automatically.",
               "Do not paste only `basecamp auth token --quiet`. That copies the access token alone, without the refresh token, and the server will ask you to authenticate again in about two weeks.",
             ],
             commands: [

@@ -86,9 +86,9 @@ invocable: true
 argument-hint: "[action] [args...]"
 ---
 
-## EmCP MCP tools
+## eMCP MCP tools
 
-This skill documents the official Basecamp CLI (v0.33.1). In EmCP, call the matching
+This skill documents the official Basecamp CLI (v0.33.1). In eMCP, call the matching
 `basecamp_*` tools instead of shelling out.
 
 | CLI | MCP tools |

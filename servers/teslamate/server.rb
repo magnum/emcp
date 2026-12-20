@@ -33,7 +33,7 @@ module Emcp
               "Save credentials. Keep the database on a private network such as VPN or Tailscale.",
             ],
             commands: [],
-            note: "Do not use TeslaMate's Compose superuser for EmCP. " \
+            note: "Do not use TeslaMate's Compose superuser for eMCP. " \
                   "A read-only role limits blast radius if the URL leaks.",
           }
         end

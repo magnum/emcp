@@ -148,14 +148,14 @@ module Emcp
             faraday.options.timeout = timeout_seconds
           end
           session = MCP::Client.new(transport: transport)
-          session.connect(client_info: { name: "EmCP", version: Emcp::VERSION })
+          session.connect(client_info: { name: "eMCP", version: Emcp::VERSION })
           session
         end
 
         def request_options
           check_auth_type!
           uri = parsed_endpoint
-          headers = { "User-Agent" => "EmCP" }
+          headers = { "User-Agent" => "eMCP" }
           token = secret
           if token.present?
             key = token_key

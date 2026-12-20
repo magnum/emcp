@@ -2,9 +2,9 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-EmCP integration for a **personal WhatsApp account**, based on
+eMCP integration for a **personal WhatsApp account**, based on
 [lharries/whatsapp-mcp](https://github.com/lharries/whatsapp-mcp) and
-[whatsmeow](https://github.com/tulir/whatsmeow). EmCP talks to a small Go
+[whatsmeow](https://github.com/tulir/whatsmeow). eMCP talks to a small Go
 bridge over HTTP; the bridge keeps the WhatsApp Web session and a local
 SQLite history.
 

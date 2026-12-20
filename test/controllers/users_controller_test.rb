@@ -29,7 +29,7 @@ class UsersControllerTest < ActionDispatch::IntegrationTest
 
     mail = ActionMailer::Base.deliveries.last
     assert_equal [ @user.email ], mail.to
-    assert_equal "EmCP: test email", mail.subject
+    assert_equal "eMCP: test email", mail.subject
     assert_redirected_to user_path(@user)
     follow_redirect!
     assert_match "Test email sent to #{@user.email}", response.body
