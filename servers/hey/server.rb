@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 
 require "cgi"
+require "fileutils"
+require "json"
 require_relative "hey_client"
 
 module Emcp
@@ -11,6 +13,8 @@ module Emcp
         display_name "HEY"
         description "Email, calendar, todos, habits, time tracking, and journal via the official HEY CLI."
         version "0.3.0"
+
+        def self.default_service_token_refresh_in_minutes = 10_080 # weekly — CLI access tokens last ~2 weeks
 
         LIMIT_PROPERTIES = {
           limit: { type: "integer", description: "Maximum number of items (only where hey-cli accepts --limit)" },
@@ -42,38 +46,73 @@ module Emcp
 
         def auth_help_content
           {
-            title: "Get a HEY token",
-            description: "Authenticate the HEY CLI on a trusted computer, then paste the token below.",
+            title: "Get HEY credentials",
+            description: "Prefer a file-backed OAuth login so EmCP can refresh the session. " \
+                         "A pasted access token alone expires in about two weeks and cannot be renewed.",
             steps: [
-              "Sign in with the HEY CLI.",
-              "Print the token without extra formatting.",
+              "On a trusted computer, sign in with a dedicated HOME so this server gets its own install. Do not reuse the laptop Keychain session.",
+              "Paste credentials.json and the install_id from that login.",
+              "Optional fallback: paste only `hey auth token --quiet`. That works until the access token expires.",
             ],
             commands: [
-              { label: "Sign in", value: "hey auth login" },
-              { label: "Copy the token", value: "hey auth token --quiet" },
+              { label: "Login (file-backed, dedicated HOME)", value: 'mkdir -p "$HOME/hey-emcp" && HOME="$HOME/hey-emcp" HEY_NO_KEYRING=1 hey auth login' },
+              { label: "Show credentials file", value: 'cat "$HOME/hey-emcp/.config/hey-cli/credentials.json"' },
+              { label: "Show install id", value: 'cat "$HOME/hey-emcp/.config/hey-cli/install_id"' },
+              { label: "Copy access token only", value: "hey auth token --quiet" },
             ],
-            note: "Treat the token as a password and paste it only over HTTPS.",
+            note: "Treat credentials.json as a secret. HEY revokes a refresh token if another install presents it.",
           }
         end
 
         def auth_fields
-          [{
-            name: "hey_token",
-            label: "HEY token",
-            type: "password",
-            required: false,
-            help: "Paste the output of: hey auth token --quiet",
-            value: -> { current_hey_token },
-          }]
+          [
+            {
+              name: "hey_credentials_json",
+              label: "CLI credentials.json (recommended)",
+              type: "textarea",
+              required: false,
+              help: "Paste the full credentials.json from a file-backed `HEY_NO_KEYRING=1 hey auth login`. Enables token refresh. Leave blank to keep the file already on the server.",
+            },
+            {
+              name: "hey_install_id",
+              label: "CLI install id",
+              type: "text",
+              required: false,
+              help: "Contents of install_id from the same login. Required when importing credentials.json.",
+            },
+            {
+              name: "hey_token",
+              label: "HEY token (fallback)",
+              type: "password",
+              required: false,
+              help: "Only if you are not importing credentials.json. Paste the output of: hey auth token --quiet",
+              value: -> { current_hey_token },
+            },
+          ]
         end
 
         def fetch_auth_status
           raw = @client.run(@client.auth_status, truncate: false)
           data = JSON.parse(raw)
           data = data["data"] || data
-          { authenticated: data["authenticated"] == true, source: data["source"] }
+          authenticated = data["authenticated"] == true && data["expired"] != true
+          if authenticated
+            @client.run(@client.accounts, truncate: false)
+          end
+          {
+            authenticated: authenticated,
+            source: data["source"] || data["storage"],
+            auth_type: data["auth_type"],
+            refresh_available: data["refresh_available"] == true || cli_refresh_available?,
+            expires_at: data["expires_at"],
+            credentials_file: cli_credentials_present?,
+          }.compact
         rescue StandardError => e
-          { authenticated: false, error: e.message }
+          {
+            authenticated: false,
+            credentials_file: cli_credentials_present?,
+            error: e.message,
+          }
         end
 
 
@@ -92,21 +131,57 @@ module Emcp
 
         def apply_credentials(params)
           token = params["hey_token"].to_s.strip
-          @client.run(@client.auth_login(token), truncate: false) unless token.empty?
-          invalidate_auth_status!
-          raise "HEY CLI is not authenticated" unless auth_status(force: true)[:authenticated]
+          credentials_json = params["hey_credentials_json"].to_s.strip
+          install_id = params["hey_install_id"].to_s.strip
+          old_credentials = read_cli_file(cli_credentials_path)
+          old_install_id = read_cli_file(cli_install_id_path)
 
+          if credentials_json.present?
+            write_cli_credentials_json!(credentials_json, install_id: install_id)
+          elsif token.present?
+            @client.run(@client.auth_login(token), truncate: false)
+          end
+
+          invalidate_auth_status!
+          status = auth_status(force: true)
+          unless status[:authenticated]
+            restore_cli_file!(cli_credentials_path, old_credentials)
+            restore_cli_file!(cli_install_id_path, old_install_id)
+            detail = status[:error].presence || "authenticated=false"
+            raise "HEY CLI is not authenticated (#{detail}). Import credentials.json from a file-backed login, or paste a fresh access token."
+          end
+
+          enable_service_token_refresh!
+          schedule_service_token_refresh_job! if cli_refresh_available?
           true
         ensure
           token = nil
+          credentials_json = nil
         end
 
         def clear_credentials!
           @client.run(@client.auth_logout, truncate: false)
+          FileUtils.rm_f(cli_credentials_path)
           invalidate_auth_status!
         rescue CliError
+          FileUtils.rm_f(cli_credentials_path)
           invalidate_auth_status!
           nil
+        end
+
+        def refresh_service_token!
+          return false unless cli_refresh_available?
+
+          @client.run(@client.auth_refresh, truncate: false)
+          invalidate_auth_status!
+          auth_status(force: true)[:authenticated] == true
+        rescue StandardError => e
+          Rails.logger.warn("[hey] service token refresh failed: #{e.message}")
+          false
+        end
+
+        def cli_credentials_present?
+          File.file?(cli_credentials_path)
         end
 
         def configure_tools
@@ -1418,6 +1493,78 @@ module Emcp
             },
             write: true,
           ) { |content: nil, content_html: nil, date: nil| run(@client.journal_write(content, date: date, content_html: content_html)) }
+        end
+
+        private
+
+        def cli_config_dir
+          File.join(cli_home, ".config", "hey-cli")
+        end
+
+        def cli_home
+          ENV["HOME"].presence || Dir.home
+        end
+
+        def cli_credentials_path
+          File.join(cli_config_dir, "credentials.json")
+        end
+
+        def cli_install_id_path
+          File.join(cli_config_dir, "install_id")
+        end
+
+        def cli_refresh_available?
+          data = JSON.parse(File.read(cli_credentials_path))
+          entry = hey_credentials_entry(data)
+          entry.is_a?(Hash) && entry["refresh_token"].to_s.present?
+        rescue StandardError
+          false
+        end
+
+        def hey_credentials_entry(data)
+          return data["https://app.hey.com"] if data.is_a?(Hash) && data["https://app.hey.com"].is_a?(Hash)
+
+          data.is_a?(Hash) ? data.values.find { |value| value.is_a?(Hash) && value.key?("access_token") } : nil
+        end
+
+        def write_cli_credentials_json!(raw, install_id:)
+          data = JSON.parse(raw)
+          raise "credentials.json must be a JSON object" unless data.is_a?(Hash)
+
+          entry = hey_credentials_entry(data)
+          raise "credentials.json is missing the HEY OAuth session" unless entry.is_a?(Hash)
+          raise "credentials.json has no refresh token. Run a file-backed `hey auth login`, then paste that file." if entry["refresh_token"].to_s.blank?
+
+          resolved_install_id = install_id.presence || entry["install_id"].to_s.strip
+          raise "install id is required when importing credentials.json" if resolved_install_id.blank?
+
+          FileUtils.mkdir_p(cli_config_dir, mode: 0o700)
+          File.write(cli_credentials_path, JSON.pretty_generate(data) + "\n", perm: 0o600)
+          File.chmod(0o600, cli_credentials_path)
+          File.write(cli_install_id_path, "#{resolved_install_id}\n", perm: 0o600)
+          File.chmod(0o600, cli_install_id_path)
+        rescue JSON::ParserError => e
+          raise "Invalid credentials.json: #{e.message}"
+        end
+
+        def read_cli_file(path)
+          File.file?(path) ? File.read(path) : nil
+        end
+
+        def restore_cli_file!(path, contents)
+          if contents.nil?
+            FileUtils.rm_f(path)
+          else
+            FileUtils.mkdir_p(File.dirname(path), mode: 0o700)
+            File.write(path, contents, perm: 0o600)
+          end
+        end
+
+        def enable_service_token_refresh!
+          return if service_token_refresh_enabled?
+
+          minutes = self.class.default_service_token_refresh_in_minutes
+          update!(service_token_refresh_in_minutes: minutes) if minutes.to_i.positive?
         end
       end
     end

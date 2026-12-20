@@ -555,6 +555,7 @@ module Emcp
         def auth_status = command("auth", "status")
         def auth_token = [ "auth", "token", "--quiet" ]
         def auth_login(token) = command("auth", "login", options: { "--token" => token })
+        def auth_refresh = command("auth", "refresh")
         def auth_logout = command("auth", "logout")
         def doctor = command("doctor")
         def config_show = command("config", "show")

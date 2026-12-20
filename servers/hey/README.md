@@ -12,13 +12,19 @@ ${EMCP_PUBLIC_URL}/servers/hey/<id>/mcp
 
 Operator UI: `/servers/<id>/auth`
 
-## Credentials
+## Credentials (recommended: CLI credentials file)
 
-1. On a machine with a browser: `hey auth login` (or your usual HEY CLI login).
-2. Copy the token: `hey auth token --quiet`
-3. Paste it into `/servers/<id>/auth` while signed in to the operator UI.
+Importing `credentials.json` lets the HEY CLI refresh OAuth tokens on the server. A pasted access token alone expires in about two weeks and cannot be renewed.
 
-Credentials are stored via the HEY CLI config volume (`./data/cli/hey` in Docker).
+1. On a trusted machine, sign in with a dedicated HOME so the server gets its own install: `mkdir -p "$HOME/hey-emcp" && HOME="$HOME/hey-emcp" HEY_NO_KEYRING=1 hey auth login`
+2. Paste `credentials.json` and `install_id` from that HOME into `/servers/<id>/auth`.
+3. Save credentials. EmCP schedules a weekly `hey auth refresh` when the credentials file has a refresh token.
+
+**Fallback:** paste only `hey auth token --quiet`. That works until the access token expires.
+
+Do not copy the laptop Keychain session onto the server. HEY binds a refresh token to the install id and revokes it if another install presents it.
+
+Credentials are stored via the HEY CLI config volume (`HOME=/rails/storage/home` in Docker).
 
 ## Environment
 

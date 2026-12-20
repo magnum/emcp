@@ -8,6 +8,10 @@ class HeyClientTest < ActiveSupport::TestCase
     @client = Emcp::Servers::Hey::Client.new
   end
 
+  test "auth refresh asks the CLI to renew the stored session" do
+    assert_equal %w[auth refresh --json], @client.auth_refresh
+  end
+
   test "boxes lists mailboxes with hey box list" do
     assert_equal %w[box list --json], @client.boxes
     assert_equal %w[box list --limit 10 --json], @client.boxes(limit: 10)

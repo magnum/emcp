@@ -10,12 +10,34 @@ class HeyServerTest < ActiveSupport::TestCase
 
   test "fetch_auth_status uses the local HEY auth status" do
     client = @server.instance_variable_get(:@client)
-    client.define_singleton_method(:run) { |*_, **_| '{"authenticated":true,"source":"keyring"}' }
+    client.define_singleton_method(:run) do |args, **_|
+      if Array(args).include?("status")
+        '{"authenticated":true,"source":"keyring"}'
+      else
+        '[{"id":1}]'
+      end
+    end
 
     status = @server.fetch_auth_status
 
     assert_equal true, status[:authenticated]
     assert_equal "keyring", status[:source]
+  end
+
+  test "fetch_auth_status is unauthenticated when the stored token is expired" do
+    client = @server.instance_variable_get(:@client)
+    client.define_singleton_method(:run) do |args, **_|
+      if Array(args).include?("status")
+        '{"authenticated":true,"auth_type":"token"}'
+      else
+        raise Emcp::CliError, 'hey exited 3: {"ok":false,"error":"The access token expired.","code":"auth"}'
+      end
+    end
+
+    status = @server.fetch_auth_status
+
+    assert_equal false, status[:authenticated]
+    assert_match(/access token expired/, status[:error])
   end
 
   test "emcp_service_info reports a live account list" do
@@ -84,6 +106,53 @@ class HeyServerTest < ActiveSupport::TestCase
     @server.reload
     assert @server.disconnected?
     assert_equal "signed out", @server.service_info.dig("detail", "error")
+  end
+
+  test "importing credentials.json writes a refreshable HEY session" do
+    Dir.mktmpdir do |home|
+      previous_home = ENV["HOME"]
+      ENV["HOME"] = home
+      client = @server.instance_variable_get(:@client)
+      client.define_singleton_method(:run) do |args, **_|
+        if Array(args).include?("status")
+          '{"authenticated":true,"auth_type":"oauth","refresh_available":true,"storage":"file"}'
+        else
+          '[{"id":1}]'
+        end
+      end
+
+      payload = {
+        "https://app.hey.com" => {
+          "access_token" => "access",
+          "refresh_token" => "refresh",
+          "expires_at" => 1_800_000_000,
+          "oauth_type" => "oauth",
+        },
+      }
+      assert @server.apply_credentials(
+        "hey_credentials_json" => JSON.generate(payload),
+        "hey_install_id" => "install-1",
+      )
+
+      stored = JSON.parse(File.read(File.join(home, ".config", "hey-cli", "credentials.json")))
+      assert_equal "refresh", stored.dig("https://app.hey.com", "refresh_token")
+      assert_equal "install-1", File.read(File.join(home, ".config", "hey-cli", "install_id")).strip
+      assert_equal 10_080, @server.reload.service_token_refresh_in_minutes
+    ensure
+      ENV["HOME"] = previous_home
+    end
+  end
+
+  test "credentials.json without a refresh token is rejected" do
+    error = assert_raises(RuntimeError) do
+      @server.apply_credentials(
+        "hey_credentials_json" => JSON.generate(
+          "https://app.hey.com" => { "access_token" => "access", "refresh_token" => "", "oauth_type" => "token" },
+        ),
+        "hey_install_id" => "install-1",
+      )
+    end
+    assert_match(/refresh token/, error.message)
   end
 
   test "a non-auth tool error leaves the service state unchanged" do
