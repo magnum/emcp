@@ -87,7 +87,6 @@ module Emcp
           load_credentials!
           if start_bridge && @client.managed?
             @client.ensure_bridge!
-            @client.wait_until_ready!
           end
           if @client.reachable?
             body = @client.status
@@ -148,7 +147,6 @@ module Emcp
           replace_client!
           if url.blank?
             @client.restart_bridge!
-            @client.wait_for_pairing_code!
           else
             @client.ensure_bridge!
           end

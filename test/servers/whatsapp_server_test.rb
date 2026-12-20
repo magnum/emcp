@@ -10,7 +10,9 @@ class WhatsappServerTest < ActiveSupport::TestCase
     def ensure_bridge! = ensure_ok
     def restart_bridge! = ensure_ok
     def wait_for_pairing_code!(timeout: 25) = true
-    def wait_until_ready!(timeout: 25) = status_payload
+    def wait_until_ready!(timeout: 25)
+      raise "auth status must not wait for the bridge to become ready"
+    end
     def session_stored? = false
     def managed? = true
     def stop_bridge!; end
@@ -151,16 +153,33 @@ class WhatsappServerTest < ActiveSupport::TestCase
     fake = FakeClient.new(reachable: true, status_payload: {}, ensure_ok: true)
     @server.define_singleton_method(:replace_client!) { @client = fake }
 
+    previous = ENV.delete("WHATSAPP_BRIDGE_TOKEN")
     assert @server.apply_credentials("whatsapp_bridge_url" => "", "whatsapp_bridge_token" => "")
     token = @server.credentials_hash["WHATSAPP_BRIDGE_TOKEN"]
     assert token.present?
     assert_equal 48, token.length
+  ensure
+    previous ? ENV["WHATSAPP_BRIDGE_TOKEN"] = previous : ENV.delete("WHATSAPP_BRIDGE_TOKEN")
   end
 
   test "keep_bridge_alive skips when no WhatsApp session is stored" do
     install_fake_client!(reachable: true, status_payload: {})
 
     refute @server.keep_bridge_alive!
+  end
+
+  test "fetch_auth_status returns a disconnected login without waiting" do
+    install_fake_client!(
+      reachable: true,
+      status_payload: {
+        "connected" => false,
+        "logged_in" => true
+      },
+    )
+
+    status = @server.fetch_auth_status
+    assert status[:authenticated]
+    refute status[:connected]
   end
 
   test "send_message stays disabled when writes are off" do

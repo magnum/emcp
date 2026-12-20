@@ -15,8 +15,8 @@ module Emcp
       seconds = timeout_for(env)
       return @app.call(env) if seconds.nil?
 
-      ::Timeout.timeout(seconds) { @app.call(env) }
-    rescue ::Timeout::Error
+      ::Timeout.timeout(seconds, ::Timeout::Error) { @app.call(env) }
+    rescue ::Timeout::Error, ::Timeout::ExitException
       [ 504, { "Content-Type" => "text/plain; charset=utf-8" }, [ "Gateway Timeout" ] ]
     end
 

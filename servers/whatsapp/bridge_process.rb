@@ -44,6 +44,7 @@ module Emcp
         end
 
         def ensure_running!
+          stop_untracked!
           if running? && url.present? && inbound_current?
             return url
           end
@@ -63,6 +64,7 @@ module Emcp
             return url if running? && url.present?
 
             stop_stale!
+            stop_untracked!
             FileUtils.rm_f(url_file)
             pid = Process.spawn(
               spawn_env,
@@ -81,16 +83,8 @@ module Emcp
 
         def stop!
           pid = read_pid
-          if pid
-            Process.kill("TERM", -pid)
-            20.times do
-              break unless process_alive?(pid)
-              sleep 0.1
-            end
-            Process.kill("KILL", -pid) if process_alive?(pid)
-          end
-        rescue Errno::ESRCH, Errno::EPERM, Errno::EINVAL
-          nil
+          terminate_bridge!(pid) if pid
+          stop_untracked!
         ensure
           FileUtils.rm_f(pid_file)
           FileUtils.rm_f(url_file)
@@ -147,6 +141,51 @@ module Emcp
           return if running?
 
           FileUtils.rm_f(pid_file)
+        end
+
+        def stop_untracked!
+          tracked = read_pid
+          untracked_bridge_pids.each do |pid|
+            next if pid == tracked
+
+            terminate_bridge!(pid)
+          end
+        end
+
+        def terminate_bridge!(pid)
+          signal_bridge(pid, "TERM")
+          20.times do
+            break unless process_alive?(pid)
+
+            sleep 0.1
+          end
+          signal_bridge(pid, "KILL") if process_alive?(pid)
+        end
+
+        def signal_bridge(pid, signal)
+          Process.kill(signal, -pid)
+        rescue Errno::ESRCH, Errno::EPERM, Errno::EINVAL
+          Process.kill(signal, pid)
+        rescue Errno::ESRCH, Errno::EPERM
+          nil
+        end
+
+        def untracked_bridge_pids
+          return [] unless File.directory?("/proc")
+
+          binary_name = File.basename(resolved_binary.to_s)
+          Dir.children("/proc").filter_map do |entry|
+            next unless entry.match?(/\A\d+\z/)
+
+            pid = entry.to_i
+            cmdline = File.read("/proc/#{pid}/cmdline").tr("\0", " ")
+            next unless cmdline.include?(binary_name)
+
+            cwd = File.readlink("/proc/#{pid}/cwd")
+            pid if cwd == store_dir
+          rescue Errno::ENOENT, Errno::EACCES
+            nil
+          end
         end
 
         def read_pid

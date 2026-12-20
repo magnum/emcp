@@ -48,7 +48,7 @@ Rails.application.configure do
   # Drop hung requests before kamal-proxy's 30s cutoff so Puma threads
   # are not pinned on a locked SQLite write.
   require Rails.root.join("lib/emcp/request_timeout")
-  config.middleware.insert_before 0, Emcp::RequestTimeout,
+  config.middleware.insert_after ActionDispatch::DebugExceptions, Emcp::RequestTimeout,
     timeout: Integer(ENV.fetch("REQUEST_TIMEOUT", "20"))
 
   # Don't log any deprecations.
