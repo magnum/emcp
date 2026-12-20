@@ -123,9 +123,9 @@ module Emcp
         def native_executable?(path)
           return false unless path.present? && path.include?("/") && File.file?(path) && File.executable?(path)
 
-          magic = File.binread(path, 4).to_s
-          return true if magic.start_with?("#!")
-          return magic == "\x7FELF" if RUBY_PLATFORM.include?("linux")
+          magic = File.binread(path, 4).to_s.b
+          return true if magic.start_with?("#!".b)
+          return magic == "\x7FELF".b if RUBY_PLATFORM.include?("linux")
           return mach_o?(magic) if RUBY_PLATFORM.include?("darwin")
 
           true
@@ -133,12 +133,12 @@ module Emcp
 
         def mach_o?(magic)
           [
-            "\xFE\xED\xFA\xCE",
-            "\xCE\xFA\xED\xFE",
-            "\xFE\xED\xFA\xCF",
-            "\xCF\xFA\xED\xFE",
-            "\xCA\xFE\xBA\xBE",
-          ].include?(magic)
+            "\xFE\xED\xFA\xCE".b,
+            "\xCE\xFA\xED\xFE".b,
+            "\xFE\xED\xFA\xCF".b,
+            "\xCF\xFA\xED\xFE".b,
+            "\xCA\xFE\xBA\xBE".b,
+          ].include?(magic.to_s.b)
         end
 
         def spawn_env
@@ -240,8 +240,17 @@ module Emcp
           return false unless pid
 
           Process.kill(0, pid)
-          true
+          bridge_process?(pid)
         rescue Errno::ESRCH, Errno::EPERM
+          false
+        end
+
+        def bridge_process?(pid)
+          return true unless File.directory?("/proc")
+
+          cmdline = File.read("/proc/#{pid}/cmdline").tr("\0", " ")
+          cmdline.include?(File.basename(resolved_binary.to_s))
+        rescue Errno::ENOENT, Errno::EACCES
           false
         end
       end

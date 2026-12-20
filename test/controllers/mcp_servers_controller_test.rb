@@ -220,9 +220,32 @@ class McpServersControllerTest < ActionDispatch::IntegrationTest
     assert_equal "connected", server.service_info["service_state"]
     assert_equal true, server.service_info["authenticated"]
     assert_nil server.service_info["connected"]
+    diagnostic = JSON.parse(response.headers["X-Emcp-Service-Check"])
+    assert_equal "connected", diagnostic["state"]
   ensure
     Emcp::Servers::Hey::Server.define_method(:fetch_auth_status, original_auth) if original_auth
     Emcp::Servers::Hey::Server.define_method(:emcp_service_info, original_info) if original_info
+  end
+
+  test "a failed service check returns the technical error for the browser console" do
+    post sign_in_path, params: { email: @user.email, password: "password123" }
+    server = mcp_server_for("hey")
+    original_auth = Emcp::Servers::Hey::Server.instance_method(:fetch_auth_status)
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status) { { authenticated: false, error: "bridge refused the session" } }
+
+    post service_state_mcp_server_path(server), as: :turbo_stream
+
+    assert_response :success
+    header = response.headers["X-Emcp-Service-Check"]
+    assert header.ascii_only?
+    diagnostic = JSON.parse(header)
+    assert_equal "disconnected", diagnostic["state"]
+    assert_equal false, diagnostic["authenticated"]
+    assert_equal "bridge refused the session", diagnostic["error"]
+    assert_equal server.activity_log_code, diagnostic["server"]
+    refute diagnostic.key?("token")
+  ensure
+    Emcp::Servers::Hey::Server.define_method(:fetch_auth_status, original_auth) if original_auth
   end
 
   test "destroying a context returns to contexts" do

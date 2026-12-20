@@ -198,8 +198,17 @@ module Emcp
           return false unless pid
 
           Process.kill(0, pid)
-          true
+          bridge_process?(pid)
         rescue Errno::ESRCH, Errno::EPERM
+          false
+        end
+
+        def bridge_process?(pid)
+          return true unless File.directory?("/proc")
+
+          cmdline = File.read("/proc/#{pid}/cmdline").tr("\0", " ")
+          cmdline.include?(File.basename(resolved_binary.to_s))
+        rescue Errno::ENOENT, Errno::EACCES
           false
         end
       end

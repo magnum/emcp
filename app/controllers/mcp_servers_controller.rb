@@ -52,7 +52,9 @@ class McpServersController < ApplicationController
   end
 
   def service_state
-    @server.record_service_probe!
+    report = @server.persist_service_probe!
+    report = {} unless report.is_a?(Hash)
+    response.set_header("X-Emcp-Service-Check", JSON.generate(service_check_diagnostic(report), ascii_only: true))
     render turbo_stream: [
       turbo_stream.replace(
         helpers.dom_id(@server, :service_state),
@@ -100,6 +102,34 @@ class McpServersController < ApplicationController
 
   def set_server
     @server = current_user.mcp_servers.find(params[:id])
+  end
+
+  def service_check_diagnostic(report)
+    auth = report["auth_info"].is_a?(Hash) ? report["auth_info"] : {}
+    detail = report["detail"].is_a?(Hash) ? report["detail"] : {}
+    {
+      "server" => @server.activity_log_code,
+      "state" => report["service_state"] || @server.service_state,
+      "authenticated" => report["authenticated"] == true,
+      "error" => detail["error"].presence || auth["error"].presence,
+      "auth" => scrub_service_diagnostic(auth.except("error")),
+      "detail" => scrub_service_diagnostic(detail.except("error")),
+    }.compact
+  end
+
+  def scrub_service_diagnostic(value)
+    case value
+    when Hash
+      value.each_with_object({}) do |(key, item), cleaned|
+        next if key.to_s.match?(/token|secret|password|authorization|session|qr|cookie|phone/i)
+
+        cleaned[key] = scrub_service_diagnostic(item)
+      end
+    when Array
+      value.first(20).map { |item| scrub_service_diagnostic(item) }
+    else
+      value
+    end
   end
 
   def server_params
