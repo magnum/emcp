@@ -47,6 +47,7 @@ Rails.application.routes.draw do
       post "auth/clear_service", to: "mcp_servers/auth#clear_service", as: :auth_clear_service
       post "auth/refresh_tools", to: "mcp_servers/auth#refresh_tools", as: :auth_refresh_tools
       post "inbound_messages", to: "mcp_servers/whatsapp/inbound_messages#create", as: :inbound_messages
+      post "slack_events", to: "mcp_servers/slack/events#create", as: :slack_events
       post "basecamp_events/:token", to: "mcp_servers/basecamp/events#create", as: :basecamp_events
       post "voip_callback", to: "mcp_servers/voip/callbacks#create", as: :voip_callback
       get "browser/extension.zip", to: "mcp_servers/browser/extensions#show", as: :browser_extension, format: false

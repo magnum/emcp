@@ -49,6 +49,7 @@ module McpServers
       @server = current_user.mcp_servers.find(params[:mcp_server_id])
       return if @server.is_a?(Emcp::Servers::Whatsapp::Server) ||
         @server.is_a?(Emcp::Servers::Telegram::Server) ||
+        @server.is_a?(Emcp::Servers::Slack::Server) ||
         @server.is_a?(Emcp::Servers::Basecamp::Server)
 
       raise ActiveRecord::RecordNotFound
@@ -61,6 +62,8 @@ module McpServers
     def hook_scope
       if @server.is_a?(Emcp::Servers::Telegram::Server)
         @server.telegram_hooks
+      elsif @server.is_a?(Emcp::Servers::Slack::Server)
+        @server.slack_hooks
       elsif @server.is_a?(Emcp::Servers::Basecamp::Server)
         @server.basecamp_hooks
       else
@@ -70,6 +73,7 @@ module McpServers
 
     def hook_params
       return telegram_hook_params if @server.is_a?(Emcp::Servers::Telegram::Server)
+      return slack_hook_params if @server.is_a?(Emcp::Servers::Slack::Server)
       return basecamp_hook_params if @server.is_a?(Emcp::Servers::Basecamp::Server)
 
       permitted = params.expect(whatsapp_hook: [
@@ -96,6 +100,22 @@ module McpServers
     def basecamp_hook_params
       permitted = params.expect(basecamp_hook: [ :url, :secret, :secret_header, :enabled ])
       permitted.delete(:secret) if permitted[:secret].blank?
+      permitted
+    end
+
+    def slack_hook_params
+      permitted = params.expect(slack_hook: [
+        :url, :secret, :secret_header, :enabled, :channel_ids, :consider_words,
+        channel_types: [],
+        respond_when: [],
+      ])
+      permitted.delete(:secret) if permitted[:secret].blank?
+      if permitted.key?(:channel_types)
+        permitted[:channel_types] = Emcp::Servers::Slack::Hook.normalize_channel_types(permitted[:channel_types])
+      end
+      if permitted.key?(:respond_when)
+        permitted[:respond_when] = Emcp::Servers::Slack::Hook.normalize_respond_when(permitted[:respond_when])
+      end
       permitted
     end
 

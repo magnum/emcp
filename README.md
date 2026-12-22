@@ -122,7 +122,7 @@ The auth form prints that URL. Register that exact string with the provider.
 
 ## Integrations
 
-HEY (CLI 1.15.0), Basecamp (CLI 0.33.1), Fatture in Cloud (API v2), Google Workspace (`gws` 0.22.5), Toggl Track (API v9), Bluesky, Twitter/X (API v2), TeslaMate, Tessie (API), Home Assistant (`hass-cli` 1.0.1), Synology NAS (DSM Web API), 1Password (CLI 2.44.0), WhatsApp (`whatsmeow` bridge), Telegram (MTProto bridge), Microsoft Graph (SharePoint sites), Shopify (Admin API, one store per instance), Browser (Chrome extension relay), Grok Bot (chat bridge through the integrations bot), VoIP (Asterisk ARI + bridge realtime), Jethr (employees, payslips, and reports through the signed-in admin tab), Apple Reminders (iCloud CalDAV), Generic (remote MCP proxy, token or MCP OAuth), Context (hub that proxies other instances). Details are in each `servers/*/README.md`.
+HEY (CLI 1.15.0), Basecamp (CLI 0.33.1), Fatture in Cloud (API v2), Google Workspace (`gws` 0.22.5), Toggl Track (API v9), Bluesky, Twitter/X (API v2), TeslaMate, Tessie (API), Home Assistant (`hass-cli` 1.0.1), Synology NAS (DSM Web API), 1Password (CLI 2.44.0), WhatsApp (`whatsmeow` bridge), Telegram (MTProto bridge), Microsoft Graph (SharePoint sites), Slack (one workspace per instance), Shopify (Admin API, one store per instance), Browser (Chrome extension relay), Grok Bot (chat bridge through the integrations bot), VoIP (Asterisk ARI + bridge realtime), Jethr (employees, payslips, and reports through the signed-in admin tab), Apple Reminders (iCloud CalDAV), Generic (remote MCP proxy, token or MCP OAuth), Context (hub that proxies other instances). Details are in each `servers/*/README.md`.
 
 ## Contexts
 

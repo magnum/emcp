@@ -15,6 +15,7 @@ class McpServerTest < ActiveSupport::TestCase
     assert_includes codes, "toggltrack"
     assert_includes codes, "onepassword"
     assert_includes codes, "context"
+    assert_includes codes, "slack"
   end
 
   test "sti fetch returns concrete class" do

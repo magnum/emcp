@@ -9,6 +9,33 @@ class McpServersControllerTest < ActionDispatch::IntegrationTest
     provision_mcp_servers!(@user)
   end
 
+  test "new server form lists Slack and a second Slack instance can be created" do
+    post sign_in_path, params: { email: @user.email, password: "password123" }
+
+    get new_mcp_server_path
+    assert_response :success
+    assert_select "option", text: "Slack"
+
+    type = McpServerType.fetch!("slack")
+    assert_difference -> { @user.mcp_servers.where(mcp_server_type: type).count }, 1 do
+      post mcp_servers_path, params: {
+        mcp_server: { mcp_server_type_id: type.id, name: "Slack work", description: "work workspace" },
+      }
+    end
+    first = @user.mcp_servers.where(mcp_server_type: type).order(:id).last
+    follow_redirect!
+    assert_response :success
+    assert_select "input[name=?]", "slack_client_id"
+    assert_match "Retrieve OAuth token", response.body
+    assert_match first.provider_oauth_callback_url, response.body
+
+    assert_difference -> { @user.mcp_servers.where(mcp_server_type: type).count }, 1 do
+      post mcp_servers_path, params: {
+        mcp_server: { mcp_server_type_id: type.id, name: "Slack personal", description: "personal workspace" },
+      }
+    end
+  end
+
   test "index requires session" do
     get mcp_servers_path
     assert_response :redirect

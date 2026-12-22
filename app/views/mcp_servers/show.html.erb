@@ -33,6 +33,12 @@
 
   <%= render "mcp_servers/mcp_endpoint", url: @server.mcp_url %>
 
+  <% if @server.is_a?(Emcp::Servers::Slack::Server) %>
+    <div class="mt-10">
+      <%= render "mcp_servers/auth_help", help: @server.auth_help_content %>
+    </div>
+  <% end %>
+
   <%= render "mcp_servers/service_info", server: @server %>
 
   <% unless @server.active? %>
@@ -42,7 +48,7 @@
   <% end %>
 
   <%= render "mcp_servers/context_memberships", context: @server if @server.context? %>
-  <%= render "mcp_servers/webhooks", server: @server if @server.is_a?(Emcp::Servers::Whatsapp::Server) || @server.is_a?(Emcp::Servers::Telegram::Server) %>
+  <%= render "mcp_servers/webhooks", server: @server if @server.is_a?(Emcp::Servers::Whatsapp::Server) || @server.is_a?(Emcp::Servers::Telegram::Server) || @server.is_a?(Emcp::Servers::Slack::Server) %>
   <%= render "mcp_servers/basecamp_links", server: @server if @server.is_a?(Emcp::Servers::Basecamp::Server) %>
 
   <p class="mt-16 text-sm">

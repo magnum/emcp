@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_22_143000) do
   create_table "api_keys", force: :cascade do |t|
     t.bigint "bearer_id", null: false
     t.string "bearer_type", null: false
@@ -254,6 +254,35 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
     t.index ["resource_type", "resource_id"], name: "index_roles_on_resource"
   end
 
+  create_table "slack_hook_receipts", force: :cascade do |t|
+    t.integer "slack_hook_id", null: false
+    t.string "message_id", null: false
+    t.string "outcome", null: false
+    t.string "reason"
+    t.integer "webhook_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["slack_hook_id", "message_id"], name: "index_slack_hook_receipts_on_hook_and_message", unique: true
+    t.index ["slack_hook_id"], name: "index_slack_hook_receipts_on_slack_hook_id"
+    t.index ["webhook_id"], name: "index_slack_hook_receipts_on_webhook_id"
+    t.check_constraint "outcome IN ('sent', 'filtered')", name: "slack_hook_receipts_outcome"
+  end
+
+  create_table "slack_hooks", force: :cascade do |t|
+    t.integer "mcp_server_id", null: false
+    t.string "url", null: false
+    t.text "secret", null: false
+    t.string "secret_header", default: "Authorization", null: false
+    t.boolean "enabled", default: false, null: false
+    t.string "channel_ids", default: "", null: false
+    t.string "channel_types", default: "channel,group", null: false
+    t.string "respond_when", default: "mention", null: false
+    t.string "consider_words", default: "bot", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["mcp_server_id"], name: "index_slack_hooks_on_mcp_server_id"
+  end
+
   create_table "taggings", force: :cascade do |t|
     t.integer "tag_id"
     t.string "taggable_type"
@@ -427,6 +456,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_21_010000) do
   add_foreign_key "mcp_servers", "users"
   add_foreign_key "plans", "plan_types"
   add_foreign_key "plans", "users"
+  add_foreign_key "slack_hook_receipts", "slack_hooks"
+  add_foreign_key "slack_hook_receipts", "webhooks", on_delete: :nullify
+  add_foreign_key "slack_hooks", "mcp_servers"
   add_foreign_key "taggings", "tags"
   add_foreign_key "telegram_hook_receipts", "telegram_hooks"
   add_foreign_key "telegram_hook_receipts", "webhooks", on_delete: :nullify
