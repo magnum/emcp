@@ -9,10 +9,12 @@ module Emcp
   module Servers
     module Twitter
       class Client
-        API_BASE = "https://api.twitter.com/2"
-        # Media upload v2 is documented on api.x.com, not the command=INIT form of POST /2/media/upload.
+        # api.twitter.com currently answers this host with a Cloudflare challenge.
+        # api.x.com serves the same v2 API and the OAuth token endpoint.
+        API_BASE = "https://api.x.com/2"
         MEDIA_BASE = "https://api.x.com/2"
-        TOKEN_URL = "https://api.twitter.com/2/oauth2/token"
+        TOKEN_URL = "https://api.x.com/2/oauth2/token"
+        USER_AGENT = "emcp-twitter"
         SAFE_RESPONSE_HEADERS = %w[
           content-type cache-control date x-rate-limit-limit x-rate-limit-remaining
           x-rate-limit-reset retry-after
@@ -65,6 +67,7 @@ module Emcp
           }.fetch(method.to_sym)
           http_request = request_class.new(uri)
           http_request["Accept"] = "application/json"
+          http_request["User-Agent"] = USER_AGENT
           http_request["Content-Type"] = "application/json" if body
           http_request["Authorization"] = "Bearer #{token}"
           headers.each { |key, value| http_request[key.to_s] = value.to_s }
@@ -94,8 +97,7 @@ module Emcp
 
           result = response_result(response)
           if raise_on_error && !response.is_a?(Net::HTTPSuccess)
-            detail = result[:body].is_a?(String) ? result[:body] : JSON.generate(result[:body])
-            raise Error, "Twitter API #{result[:status]}: #{detail}"
+            raise Error, "Twitter API #{result[:status]}: #{error_detail(result[:body])}"
           end
           result
         rescue Timeout::Error, SocketError, SystemCallError => e
@@ -168,6 +170,7 @@ module Emcp
           uri = URI(TOKEN_URL)
           http_request = Net::HTTP::Post.new(uri)
           http_request["Accept"] = "application/json"
+          http_request["User-Agent"] = USER_AGENT
           http_request["Content-Type"] = "application/x-www-form-urlencoded"
           http_request["Authorization"] = "Basic #{Base64.strict_encode64("#{client_id}:#{client_secret}")}"
           http_request.body = URI.encode_www_form(form)
@@ -183,12 +186,20 @@ module Emcp
           # Do not redact token endpoint bodies: apply_oauth_result! needs access_token.
           result = response_result(response, redact: false)
           if raise_on_error && !response.is_a?(Net::HTTPSuccess)
-            detail = result[:body].is_a?(String) ? result[:body] : JSON.generate(result[:body])
-            raise Error, "Twitter OAuth token #{result[:status]}: #{detail}"
+            raise Error, "Twitter OAuth token #{result[:status]}: #{error_detail(result[:body])}"
           end
           result
         rescue Timeout::Error, SocketError, SystemCallError => e
           raise Error, "Twitter OAuth token request failed: #{e.message}"
+        end
+
+        def error_detail(body)
+          text = body.is_a?(String) ? body : JSON.generate(body)
+          if text.include?("<html") || text.include?("challenge-platform")
+            "X returned an HTML challenge instead of JSON"
+          else
+            text.to_s.truncate(300)
+          end
         end
 
         def flatten_query(values)
