@@ -175,12 +175,12 @@ module Emcp
         end
 
         def browser_flag(key)
-          raw = credential_hash[key].presence || ENV[key].presence || Emcp.server_setting("browser", "allow_eval", false)
+          raw = credential_value(key).presence || Emcp.server_setting("browser", "allow_eval", false)
           ActiveModel::Type::Boolean.new.cast(raw)
         end
 
         def browser_number(key, setting, default)
-          raw = credential_hash[key].presence || ENV[key].presence || Emcp.server_setting("browser", setting, default)
+          raw = credential_value(key).presence || Emcp.server_setting("browser", setting, default)
           seconds = raw.to_i
           seconds.positive? ? seconds : default
         end

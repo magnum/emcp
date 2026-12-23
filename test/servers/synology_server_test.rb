@@ -67,10 +67,12 @@ class SynologyServerTest < ActiveSupport::TestCase
   end
 
   test "a 2fa login stores the device token and drops the one-time code" do
-    ENV["SYNOLOGY_URL"] = "https://nas.local:5001"
-    ENV["SYNOLOGY_USERNAME"] = "admin"
-    ENV["SYNOLOGY_PASSWORD"] = "s3cret"
-    ENV["SYNOLOGY_OTP_CODE"] = "123456"
+    @server.persist_credentials!(
+      "SYNOLOGY_URL" => "https://nas.local:5001",
+      "SYNOLOGY_USERNAME" => "admin",
+      "SYNOLOGY_PASSWORD" => "s3cret",
+      "SYNOLOGY_OTP_CODE" => "123456",
+    )
     script = SynologyClientTest::Script.new
     script.once(
       path: "/auth.cgi",

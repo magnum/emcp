@@ -43,7 +43,7 @@ module McpServer::Tools
       raise error
     end
 
-    invoke_logged_tool(definition, arguments)
+    with_instance_credentials { invoke_logged_tool(definition, arguments) }
   end
 
   def mcp_protocol_server

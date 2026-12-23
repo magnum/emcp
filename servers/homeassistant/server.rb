@@ -124,6 +124,8 @@ module Emcp
           @client = Client.new
         end
 
+        def client_snapshots_credentials? = true
+        def runtime_client_class = Client
         def credential_env_keys = %w[HASS_SERVER HASS_TOKEN]
 
         private

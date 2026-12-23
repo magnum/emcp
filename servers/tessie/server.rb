@@ -118,7 +118,7 @@ module Emcp
           if params.key?("tessie_default_vin")
             updates["TESSIE_DEFAULT_VIN"] = Emcp.sanitize_env_value(params["tessie_default_vin"])
           end
-          effective = updates["TESSIE_API_TOKEN"].presence || Emcp.sanitize_env_value(ENV["TESSIE_API_TOKEN"])
+          effective = updates["TESSIE_API_TOKEN"].presence || credential_value("TESSIE_API_TOKEN")
           raise "TESSIE_API_TOKEN is required" if effective.empty?
 
           apply_credentials_probe!(updates, rejection_message: "Tessie token was rejected")

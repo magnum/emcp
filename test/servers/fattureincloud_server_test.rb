@@ -13,11 +13,9 @@ class FattureInCloudServerTest < ActiveSupport::TestCase
   setup do
     @server = mcp_server_for("fattureincloud")
     @client = FakeClient.new([])
+    @server.persist_credentials!("FATTUREINCLOUD_COMPANY_ID" => "42")
     @server.instance_variable_set(:@client, @client)
-    ENV["FATTUREINCLOUD_COMPANY_ID"] = "42"
   end
-
-  teardown { ENV.delete("FATTUREINCLOUD_COMPANY_ID") }
 
   test "catalog exposes cost and cashbook reads without write gate" do
     %w[

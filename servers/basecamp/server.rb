@@ -120,10 +120,8 @@ module Emcp
           updates["BASECAMP_ACCOUNT_ID"] = account_id if account_id.present?
           updates["BASECAMP_TOKEN"] = token if token.present?
 
-          effective_account = updates["BASECAMP_ACCOUNT_ID"].presence ||
-            Emcp.sanitize_env_value(ENV["BASECAMP_ACCOUNT_ID"])
-          effective_token = updates["BASECAMP_TOKEN"].presence ||
-            Emcp.sanitize_env_value(ENV["BASECAMP_TOKEN"])
+          effective_account = updates["BASECAMP_ACCOUNT_ID"].presence || credential_value("BASECAMP_ACCOUNT_ID")
+          effective_token = updates["BASECAMP_TOKEN"].presence || credential_value("BASECAMP_TOKEN")
 
           raise "Basecamp account ID is required" if effective_account.empty?
           unless cli_credentials_present? || effective_token.present?
@@ -216,6 +214,8 @@ module Emcp
           File.file?(cli_credentials_path) && File.size(cli_credentials_path).positive?
         end
 
+        def client_snapshots_credentials? = true
+        def runtime_client_class = Client
         def credential_env_keys = %w[BASECAMP_TOKEN BASECAMP_ACCOUNT_ID BASECAMP_INBOUND_TOKEN]
 
         has_many :basecamp_projects, class_name: "Emcp::Servers::Basecamp::Project",

@@ -13,11 +13,8 @@ class TessieServerTest < ActiveSupport::TestCase
     @client = Emcp::Servers::Tessie::Client.new(token: "super-secret-token", transport: @transport)
     @client.define_singleton_method(:pause) { |_seconds| }
     @server.instance_variable_set(:@client, @client)
-    ENV["TESSIE_DEFAULT_VIN"] = VIN
-  end
-
-  teardown do
-    ENV.delete("TESSIE_DEFAULT_VIN")
+    @server.persist_credentials!("TESSIE_DEFAULT_VIN" => VIN, "TESSIE_API_TOKEN" => "super-secret-token")
+    @server.instance_variable_set(:@client, @client)
   end
 
   test "list_vehicles returns vin, name, and state" do

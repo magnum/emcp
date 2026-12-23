@@ -109,8 +109,8 @@ module Emcp
           if params.key?("reminders_default_list")
             updates["REMINDERS_DEFAULT_LIST"] = Emcp.sanitize_env_value(params["reminders_default_list"])
           end
-          effective_id = updates["REMINDERS_APPLE_ID"].presence || Emcp.sanitize_env_value(ENV["REMINDERS_APPLE_ID"])
-          effective_password = updates["REMINDERS_APP_PASSWORD"].presence || Emcp.sanitize_env_value(ENV["REMINDERS_APP_PASSWORD"])
+          effective_id = updates["REMINDERS_APPLE_ID"].presence || credential_value("REMINDERS_APPLE_ID")
+          effective_password = updates["REMINDERS_APP_PASSWORD"].presence || credential_value("REMINDERS_APP_PASSWORD")
           raise "Apple ID is required" if effective_id.empty?
           raise "App-specific password is required" if effective_password.empty?
 

@@ -121,7 +121,7 @@ module Emcp
           token = Emcp.sanitize_env_value(params["shopify_token"])
           updates = oauth_app_credential_updates(params)
           updates["SHOPIFY_TOKEN"] = token if token.present?
-          effective = updates["SHOPIFY_TOKEN"].presence || Emcp.sanitize_env_value(ENV["SHOPIFY_TOKEN"])
+          effective = updates["SHOPIFY_TOKEN"].presence || credential_value("SHOPIFY_TOKEN")
           raise "Shopify access token is required" if effective.empty?
 
           apply_credentials_probe!(

@@ -18,6 +18,7 @@ class JethrApiServerTest < ActiveSupport::TestCase
       requests: @requests,
       response: Struct.new(:code, :body).new("200", '{"count":2,"results":[]}'),
     )
+    @server.persist_credentials!("JETHR_API_TOKEN" => "T_secret")
     @server.instance_variable_set(:@client, Emcp::Servers::JethrApi::Client.new(http: @http))
   end
 
@@ -44,7 +45,6 @@ class JethrApiServerTest < ActiveSupport::TestCase
   end
 
   test "list employees sends the bearer token and query" do
-    ENV["JETHR_API_TOKEN"] = "T_secret"
     @server.call_tool("jethr_employees_list", { "page" => 2, "as_of_date" => "2026-01-01" })
 
     request = @requests.last
@@ -56,7 +56,6 @@ class JethrApiServerTest < ActiveSupport::TestCase
   end
 
   test "create bonus is a json post and requires the employee" do
-    ENV["JETHR_API_TOKEN"] = "T_secret"
     @server.define_singleton_method(:allow_write_methods?) { true }
     @server.call_tool(
       "jethr_bonuses_create",
@@ -72,7 +71,6 @@ class JethrApiServerTest < ActiveSupport::TestCase
   end
 
   test "file upload is multipart and capped" do
-    ENV["JETHR_API_TOKEN"] = "T_secret"
     @server.define_singleton_method(:allow_write_methods?) { true }
     @server.call_tool(
       "jethr_uploaded_files_create",
@@ -87,8 +85,6 @@ class JethrApiServerTest < ActiveSupport::TestCase
   end
 
   test "auth status is authenticated when the employee probe succeeds" do
-    ENV["JETHR_API_TOKEN"] = "T_secret"
-
     status = @server.fetch_auth_status
 
     assert_equal true, status[:authenticated]

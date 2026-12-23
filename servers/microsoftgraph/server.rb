@@ -150,7 +150,7 @@ module Emcp
             value = Emcp.sanitize_env_value(params[key])
             updates[env_key] = value if value.present?
           end
-          effective = updates["MICROSOFTGRAPH_TOKEN"].presence || Emcp.sanitize_env_value(ENV["MICROSOFTGRAPH_TOKEN"])
+          effective = updates["MICROSOFTGRAPH_TOKEN"].presence || credential_value("MICROSOFTGRAPH_TOKEN")
           raise "Microsoft Graph access token is required" if effective.empty?
 
           apply_credentials_probe!(

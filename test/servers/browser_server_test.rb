@@ -100,7 +100,7 @@ class BrowserServerTest < ActiveSupport::TestCase
     @server.persist_credentials!("BROWSER_ALLOWED_ORIGINS" => "https://edma.example.it")
     client = Emcp::Servers::Browser::Client.new(@server)
     registry = Emcp::Servers::Browser::SessionRegistry.current
-    registry.define_singleton_method(:dispatch) do |_id, message, timeout:|
+    registry.define_singleton_method(:dispatch) do |_id, message, timeout:, require_local: true|
       url = message.dig("args", "url") || "https://edma.example.it/home"
       { "ok" => true, "result" => { "url" => url, "text" => "row" } }
     end
@@ -108,7 +108,7 @@ class BrowserServerTest < ActiveSupport::TestCase
     result = client.call("browser_get_text", { "selector" => "table" })
     assert_equal "row", result["text"]
 
-    registry.define_singleton_method(:dispatch) do |_id, _message, timeout:|
+    registry.define_singleton_method(:dispatch) do |_id, _message, timeout:, require_local: true|
       { "ok" => true, "result" => { "url" => "https://other.example/secret", "text" => "hidden" } }
     end
     error = assert_raises(RuntimeError) { client.call("browser_get_text", {}) }
@@ -127,7 +127,7 @@ class BrowserServerTest < ActiveSupport::TestCase
 
     @server.persist_credentials!("BROWSER_ALLOW_EVAL" => "true")
     registry = Emcp::Servers::Browser::SessionRegistry.current
-    registry.define_singleton_method(:dispatch) do |_id, message, timeout:|
+    registry.define_singleton_method(:dispatch) do |_id, message, timeout:, require_local: true|
       raise "eval flag was not forwarded" unless message["allow_eval"]
 
       { "ok" => true, "result" => { "url" => "https://edma.example.it/", "value" => "\"EDMA\"" } }

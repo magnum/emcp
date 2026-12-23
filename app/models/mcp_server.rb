@@ -294,7 +294,7 @@ class McpServer < ApplicationRecord
   end
 
   # Persist provider app credentials from the auth form before starting OAuth.
-  # Non-empty form values win over ENV / stored credentials; blank password fields keep existing.
+  # Non-empty form values win; blank password fields keep the value saved on this instance.
   def prepare_provider_oauth!(_params) = nil
 
   # Required integration contract. Concrete servers in servers/*/server.rb must implement these.
@@ -306,6 +306,8 @@ class McpServer < ApplicationRecord
   def fetch_auth_status = raise(NotImplementedError)
   def replace_client! = raise(NotImplementedError)
   def credential_env_keys = raise(NotImplementedError)
+  def client_snapshots_credentials? = false
+  def runtime_client_class = nil
 
   # Required only for OAuth-provider servers (Twitter, Fatture in Cloud, …).
   def service_info_report(auth: nil, detail: nil)
@@ -336,6 +338,10 @@ class McpServer < ApplicationRecord
   end
 
   def persist_service_probe!
+    with_instance_credentials { persist_service_probe_unlocked! }
+  end
+
+  def persist_service_probe_unlocked!
     auth = auth_status(force: true).to_h.symbolize_keys
     detail = probe_service_detail(auth)
     apply_probe_state!(auth, detail)
@@ -486,15 +492,16 @@ class McpServer < ApplicationRecord
     return if instance_of?(McpServer)
 
     if code.present?
-      Emcp.apply_server_type_settings!(code)
-      load_credentials!
+      with_instance_credentials { ensure_runtime_client }
+    else
+      ensure_runtime_client
     end
-    ensure_runtime_client
   end
 
   def ensure_runtime_client
     return if defined?(@client) && @client
 
     replace_client!
+    remember_snapshot_stamp!
   end
 end

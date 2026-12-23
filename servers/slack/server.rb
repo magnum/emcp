@@ -157,8 +157,8 @@ module Emcp
           load_credentials!
           updates = oauth_app_credential_updates(params).merge(signing_secret_update(params))
           token = Emcp.sanitize_env_value(params["slack_token"])
-          effective_id = updates["SLACK_CLIENT_ID"].presence || Emcp.sanitize_env_value(ENV["SLACK_CLIENT_ID"])
-          effective_secret = updates["SLACK_CLIENT_SECRET"].presence || Emcp.sanitize_env_value(ENV["SLACK_CLIENT_SECRET"])
+          effective_id = updates["SLACK_CLIENT_ID"].presence || credential_value("SLACK_CLIENT_ID")
+          effective_secret = updates["SLACK_CLIENT_SECRET"].presence || credential_value("SLACK_CLIENT_SECRET")
 
           if token.empty?
             raise "SLACK_CLIENT_ID is required" if effective_id.empty?
@@ -189,8 +189,8 @@ module Emcp
 
         def oauth_call(callback_url:, state:)
           load_credentials!
-          client_id = Emcp.sanitize_env_value(ENV["SLACK_CLIENT_ID"])
-          client_secret = Emcp.sanitize_env_value(ENV["SLACK_CLIENT_SECRET"])
+          client_id = credential_value("SLACK_CLIENT_ID")
+          client_secret = credential_value("SLACK_CLIENT_SECRET")
           raise "SLACK_CLIENT_ID is required — enter it above and try Retrieve again" if client_id.empty?
           raise "SLACK_CLIENT_SECRET is required — enter it above and try Retrieve again" if client_secret.empty?
 
@@ -199,7 +199,8 @@ module Emcp
               callback_url: callback_url,
               state: state,
               scopes: oauth_scopes,
-              team_id: Emcp.sanitize_env_value(ENV["SLACK_TEAM_ID"]),
+              team_id: credential_value("SLACK_TEAM_ID"),
+              client_id: client_id,
             ),
           }
         end
@@ -259,16 +260,24 @@ module Emcp
         end
 
         def deliver_app_mention!(payload)
-          message = InboundMessage.from_event(payload)
-          enrich_mention!(message)
-          slack_hooks.enabled.find_each { |hook| hook.deliver_message!(message) }
+          with_instance_credentials do
+            message = InboundMessage.from_event(payload)
+            enrich_mention!(message)
+            slack_hooks.enabled.find_each { |hook| hook.deliver_message!(message) }
+          end
         end
 
         def oauth_access_env = "SLACK_TOKEN"
         def oauth_refresh_env = "SLACK_REFRESH_TOKEN"
 
         def replace_client!
-          @client = Client.new(on_token_refresh: method(:persist_refreshed_token!))
+          @client = Client.new(
+            token: credential_value("SLACK_TOKEN"),
+            refresh_token: credential_value("SLACK_REFRESH_TOKEN"),
+            client_id: credential_value("SLACK_CLIENT_ID"),
+            client_secret: credential_value("SLACK_CLIENT_SECRET"),
+            on_token_refresh: method(:persist_refreshed_token!),
+          )
         end
 
         private

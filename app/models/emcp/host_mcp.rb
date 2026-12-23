@@ -333,8 +333,10 @@ module Emcp
       unknown = params.keys - allowed
       raise ArgumentError, "unknown credential fields: #{unknown.join(", ")}" if unknown.any?
 
-      server.prepare_provider_oauth!(params) if server.oauth_app_auth_fields.any?
-      server.apply_credentials(params)
+      server.with_instance_credentials do
+        server.prepare_provider_oauth!(params) if server.oauth_app_auth_fields.any?
+        server.apply_credentials(params)
+      end
       server = sti_record(server)
       status = server.auth_status(force: true).to_h.symbolize_keys
       {

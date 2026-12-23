@@ -94,7 +94,7 @@ module Emcp
         def apply_credentials(params)
           load_credentials!
           token = Emcp.sanitize_env_value(params["op_service_account_token"])
-          effective = token.presence || Emcp.sanitize_env_value(ENV["OP_SERVICE_ACCOUNT_TOKEN"])
+          effective = token.presence || credential_value("OP_SERVICE_ACCOUNT_TOKEN")
           raise "OP_SERVICE_ACCOUNT_TOKEN is required" if effective.empty?
 
           apply_credentials_probe!(

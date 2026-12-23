@@ -77,7 +77,11 @@ class SlackServerTest < ActiveSupport::TestCase
   end
 
   test "oauth authorize url asks for user scopes" do
-    with_env("SLACK_CLIENT_ID" => "123.456", "SLACK_CLIENT_SECRET" => "secret", "SLACK_OAUTH_SCOPES" => nil) do
+    @server.persist_credentials!(
+      "SLACK_CLIENT_ID" => "123.456",
+      "SLACK_CLIENT_SECRET" => "secret",
+    )
+    with_env("SLACK_OAUTH_SCOPES" => nil) do
       @server.update!(allow_write: true)
       url = @server.oauth_call(callback_url: "https://emcp.example/callback", state: "state-1")[:authorization_url]
       assert_includes url, "user_scope="

@@ -23,7 +23,7 @@ module McpServers
     end
 
     def credentials
-      @server.apply_credentials(params.to_unsafe_h)
+      @server.with_instance_credentials { @server.apply_credentials(params.to_unsafe_h) }
       redirect_to auth_mcp_server_path(@server), notice: "Credentials saved"
     rescue StandardError => e
       redirect_to auth_mcp_server_path(@server), alert: e.message
@@ -38,12 +38,12 @@ module McpServers
 
     def logout
       count = oauth_provider.revoke_all!
-      @server.clear_credentials! if params[:clear_integration].present?
+      @server.with_instance_credentials { @server.clear_credentials! } if params[:clear_integration].present?
       redirect_to auth_mcp_server_path(@server), notice: "Revoked #{count} MCP tokens"
     end
 
     def clear_service
-      @server.clear_credentials!
+      @server.with_instance_credentials { @server.clear_credentials! }
       redirect_to auth_mcp_server_path(@server),
                   notice: "Service credentials cleared — authenticate again below " \
                           "(Save credentials or Retrieve OAuth token)."

@@ -218,9 +218,11 @@ class TwitterServerTest < ActiveSupport::TestCase
   end
 
   test "authorization requests only the configured scopes" do
-    with_env(
+    @server.persist_credentials!(
       "TWITTER_CLIENT_ID" => "client-id",
       "TWITTER_CLIENT_SECRET" => "client-secret",
+    )
+    with_env(
       "TWITTER_OAUTH_SCOPES" => "tweet.read tweet.write offline.access",
     ) do
       url = @server.oauth_call(callback_url: "https://emcp.example/callback", state: "state-1")[:authorization_url]

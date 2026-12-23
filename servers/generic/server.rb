@@ -580,7 +580,7 @@ module Emcp
         end
 
         def stored(key)
-          Emcp.sanitize_env_value(ENV[key])
+          credential_value(key)
         end
 
         def auth_mode

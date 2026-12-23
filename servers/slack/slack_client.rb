@@ -19,11 +19,17 @@ module Emcp
 
         def initialize(
           token: nil,
+          refresh_token: nil,
+          client_id: nil,
+          client_secret: nil,
           timeout: ENV.fetch("SLACK_TIMEOUT", "30").to_i,
           max_chars: ENV.fetch("EMCP_MAX_CHARS", "12000").to_i,
           on_token_refresh: nil
         )
           @token_override = token
+          @refresh_token = refresh_token
+          @client_id = client_id
+          @client_secret = client_secret
           @timeout = timeout.positive? ? timeout : 30
           @max_chars = max_chars.positive? ? max_chars : 12_000
           @on_token_refresh = on_token_refresh
@@ -66,7 +72,7 @@ module Emcp
 
         def refresh_access_token!
           @refresh_mutex.synchronize do
-            refresh = Emcp.sanitize_env_value(ENV["SLACK_REFRESH_TOKEN"])
+            refresh = Emcp.sanitize_env_value(@refresh_token.nil? ? ENV["SLACK_REFRESH_TOKEN"] : @refresh_token)
             return false if refresh.empty?
 
             body = token_request(
@@ -80,8 +86,8 @@ module Emcp
 
             new_refresh = Emcp.sanitize_env_value(normalized["refresh_token"])
             new_refresh = refresh if new_refresh.empty?
-            ENV["SLACK_TOKEN"] = access
-            ENV["SLACK_REFRESH_TOKEN"] = new_refresh
+            @token_override = access
+            @refresh_token = new_refresh
             @on_token_refresh&.call(access_token: access, refresh_token: new_refresh, body: normalized)
             true
           end
@@ -103,9 +109,9 @@ module Emcp
           { status: 200, body: normalized }
         end
 
-        def self.authorization_url(callback_url:, state:, scopes:, team_id: nil)
+        def self.authorization_url(callback_url:, state:, scopes:, team_id: nil, client_id: nil)
           query = {
-            client_id: Emcp.sanitize_env_value(ENV["SLACK_CLIENT_ID"]),
+            client_id: Emcp.sanitize_env_value(client_id.nil? ? ENV["SLACK_CLIENT_ID"] : client_id),
             user_scope: scopes,
             redirect_uri: callback_url,
             state: state,
@@ -157,8 +163,8 @@ module Emcp
         end
 
         def token_request(form)
-          client_id = Emcp.sanitize_env_value(ENV["SLACK_CLIENT_ID"])
-          client_secret = Emcp.sanitize_env_value(ENV["SLACK_CLIENT_SECRET"])
+          client_id = Emcp.sanitize_env_value(@client_id.nil? ? ENV["SLACK_CLIENT_ID"] : @client_id)
+          client_secret = Emcp.sanitize_env_value(@client_secret.nil? ? ENV["SLACK_CLIENT_SECRET"] : @client_secret)
           raise Error, "SLACK_CLIENT_ID is required" if client_id.empty?
           raise Error, "SLACK_CLIENT_SECRET is required" if client_secret.empty?
 

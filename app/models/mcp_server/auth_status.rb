@@ -10,7 +10,7 @@ module McpServer::AuthStatus
       return cached if cached
     end
 
-    status = fetch_auth_status
+    status = with_instance_credentials { fetch_auth_status }
     write_auth_status_cache(status, ttl)
     status
   end
@@ -29,7 +29,7 @@ module McpServer::AuthStatus
         value = instance_exec(&value) if value.respond_to?(:call)
         value
       elsif field[:env]
-        credentials_hash[field[:env].to_s].presence || ENV[field[:env]]
+        credential_value(field[:env])
       end
     Emcp.sanitize_env_value(raw)
   end

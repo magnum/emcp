@@ -204,9 +204,14 @@ module Emcp
         end
 
         def load_credentials!
-          super
-          materialize_workspace_credentials!
+          McpServer::Credentials::RUNTIME_MONITOR.synchronize do
+            super
+            materialize_workspace_credentials!
+          end
         end
+
+        def client_snapshots_credentials? = true
+        def runtime_client_class = Client
 
         def configure_tools
           define_discovery_tools

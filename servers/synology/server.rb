@@ -159,9 +159,9 @@ module Emcp
             updates["SYNOLOGY_VERIFY_SSL"] = ActiveModel::Type::Boolean.new.cast(params["synology_verify_ssl"]) ? "true" : "false"
           end
 
-          effective_url = updates["SYNOLOGY_URL"].presence || Emcp.sanitize_env_value(ENV["SYNOLOGY_URL"])
-          effective_user = updates["SYNOLOGY_USERNAME"].presence || Emcp.sanitize_env_value(ENV["SYNOLOGY_USERNAME"])
-          effective_password = updates["SYNOLOGY_PASSWORD"].presence || Emcp.sanitize_env_value(ENV["SYNOLOGY_PASSWORD"])
+          effective_url = updates["SYNOLOGY_URL"].presence || credential_value("SYNOLOGY_URL")
+          effective_user = updates["SYNOLOGY_USERNAME"].presence || credential_value("SYNOLOGY_USERNAME")
+          effective_password = updates["SYNOLOGY_PASSWORD"].presence || credential_value("SYNOLOGY_PASSWORD")
           raise "Synology URL is required" if effective_url.empty?
           raise "Synology username is required" if effective_user.empty?
           raise "Synology password is required" if effective_password.empty?

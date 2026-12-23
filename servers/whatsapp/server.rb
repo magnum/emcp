@@ -191,6 +191,9 @@ module Emcp
           )
         end
 
+        def client_snapshots_credentials? = true
+        def runtime_client_class = Client
+
         def inbound_messages_url
           return if id.blank?
 

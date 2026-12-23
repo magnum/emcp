@@ -75,7 +75,7 @@ class CheckStatusJob < ApplicationJob
   end
 
   def probe_membership(membership)
-    server = membership.mcp_server
+    server = McpServer.find(membership.mcp_server_id)
     failure = server.record_service_probe!
     server.reload
     {

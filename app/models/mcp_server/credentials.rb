@@ -1,9 +1,12 @@
 # frozen_string_literal: true
 
+require "monitor"
 require "yaml"
 
 module McpServer::Credentials
   extend ActiveSupport::Concern
+
+  RUNTIME_MONITOR = Monitor.new
 
   def data_dir
     ident = persisted? ? id : "new-#{object_id}"
@@ -28,35 +31,37 @@ module McpServer::Credentials
   end
 
   def load_credentials!
-    migrate_legacy_credentials_env!
-    stored = credential_hash
-    file = read_instance_settings
-    apply_credential_hash!(stored)
-    apply_credential_hash!(file)
-    sanitize_credential_env!
-    mirror_instance_settings!(stored.merge(file))
+    RUNTIME_MONITOR.synchronize { load_credentials_unlocked! }
   end
 
   def persist_credentials!(values)
-    current = credential_hash
-    values.each do |key, value|
-      key = key.to_s
-      next unless credential_env_keys.include?(key)
+    RUNTIME_MONITOR.synchronize { persist_credentials_unlocked!(values) }
+  end
 
-      cleaned = Emcp.sanitize_env_value(value)
-      if cleaned.empty?
-        current.delete(key)
-        ENV.delete(key)
-      else
-        current[key] = cleaned
-        ENV[key] = cleaned
-      end
+  # Process ENV is shared. Bind this instance, then run the block before another
+  # instance of any type can replace those values.
+  def with_instance_credentials
+    return yield if instance_of?(McpServer) || code.blank?
+
+    RUNTIME_MONITOR.synchronize do
+      bind_instance_credentials!
+      yield
     end
+  end
 
-    self.credentials_hash = current
-    save! if persisted?
-    write_instance_settings(current)
-    invalidate_auth_status!
+  def credential_value(key)
+    key = key.to_s
+    stored = credential_hash[key].presence
+    stored = read_instance_settings[key].presence if stored.blank? && persisted?
+    Emcp.sanitize_env_value(stored)
+  end
+
+  def bind_instance_credentials!
+    return if instance_of?(McpServer) || code.blank?
+
+    Emcp.apply_server_type_settings!(code)
+    load_credentials!
+    rebuild_snapshot_client!
   end
 
   def clear_oauth_token_file!
@@ -144,6 +149,63 @@ module McpServer::Credentials
   def oauth_refresh_env = nil
 
   private
+
+  def load_credentials_unlocked!
+    migrate_legacy_credentials_env!
+    clear_credential_env!
+    stored = credential_hash
+    file = read_instance_settings
+    apply_credential_hash!(stored)
+    apply_credential_hash!(file)
+    sanitize_credential_env!
+    mirror_instance_settings!(stored.merge(file))
+  end
+
+  def persist_credentials_unlocked!(values)
+    current = credential_hash
+    values.each do |key, value|
+      key = key.to_s
+      next unless credential_env_keys.include?(key)
+
+      cleaned = Emcp.sanitize_env_value(value)
+      if cleaned.empty?
+        current.delete(key)
+        ENV.delete(key)
+      else
+        current[key] = cleaned
+        ENV[key] = cleaned
+      end
+    end
+
+    self.credentials_hash = current
+    save! if persisted?
+    write_instance_settings(current)
+    invalidate_auth_status!
+  end
+
+  def clear_credential_env!
+    credential_env_keys.each { |key| ENV.delete(key) }
+  end
+
+  def rebuild_snapshot_client!
+    return unless client_snapshots_credentials?
+    return unless defined?(@client) && @client
+
+    klass = runtime_client_class
+    return if klass && !@client.is_a?(klass)
+
+    stamp = [ id, credential_env_keys.map { |key| credential_value(key) } ]
+    return if @snapshot_credential_stamp == stamp
+
+    replace_client!
+    remember_snapshot_stamp!
+  end
+
+  def remember_snapshot_stamp!
+    return unless client_snapshots_credentials?
+
+    @snapshot_credential_stamp = [ id, credential_env_keys.map { |key| credential_value(key) } ]
+  end
 
   def credential_hash
     credentials_hash.transform_keys(&:to_s)
