@@ -12,14 +12,14 @@ module Authenticable
     def authenticate_admin
       unless current_user&.admin?
         redirect_to sign_in_path, alert: t('views.auth.not_authorized')
-        return false
+        false
       end
     end
   
     def administrate?
       if current_user.blank?
         redirect_to sign_in_path, alert: t('views.auth.not_authorized')
-        return false
+        false
       end    
     end
   
