@@ -2,7 +2,7 @@
 
 ← [Back to project](https://github.com/magnum/emcp)
 
-eMCP integration for [Basecamp](https://basecamp.com), backed by the official [`basecamp/basecamp-cli`](https://github.com/basecamp/basecamp-cli) **v0.33.1**. Also exposes the `basecamp://skill` resource.
+eMCP integration for [Basecamp](https://basecamp.com), backed by the official [`basecamp/basecamp-cli`](https://github.com/basecamp/basecamp-cli) **v0.36.0**. Also exposes the `basecamp://skill` resource.
 
 ## MCP endpoint
 
@@ -54,7 +54,7 @@ On the server page, **Link a project** lists Basecamp projects. Linking one runs
 
 ## Tools
 
-About **38** tools (projects, todos, cards, messages, comments, chat, files, schedule, search, people, notifications, and more). Mutations are gated by `BASECAMP_ALLOW_WRITE`.
+About **49** tools (projects, todos, cards, messages, comments, chat, files, schedule, search, people, notifications, and more). Mutations are gated by `BASECAMP_ALLOW_WRITE`. Message and document text edits need the `content_version` from the read they were built on, or `overwrite` when the caller asks to replace the text.
 
 ## Files
 

@@ -11,7 +11,7 @@ module Emcp
         server_id "basecamp"
         display_name "Basecamp"
         description "Projects, todos, cards, messages, chat, files, and schedules via the official Basecamp CLI."
-        version "0.3.0"
+        version "0.4.0"
 
         def self.default_service_token_refresh_in_minutes = 10_080 # weekly — CLI access tokens last ~2 weeks
 
@@ -400,6 +400,8 @@ module Emcp
           cli_response(@client, @client.command(*parts, **options))
         end
 
+        def present?(value) = !value.nil? && value != ""
+
         def project_prop = string_prop("Project ID or name")
 
         def define_project_tools
@@ -745,6 +747,40 @@ module Emcp
           end
 
           define_tool(
+            name: "basecamp_message_update",
+            description: "Update a message title, body, or category. Title or body needs the content_version from the read you edited, or overwrite when asked to replace the text.",
+            properties: {
+              id: string_prop("Message ID or URL"),
+              title: string_prop("New title"),
+              body: string_prop("New body"),
+              content_version: string_prop("content_version from the read this edit is built on"),
+              overwrite: boolean_prop("Replace the title or body whatever the message says now"),
+              category: string_prop("Message type ID or name"),
+              no_category: boolean_prop("Remove the message category"),
+              message_board: string_prop("Message board ID when the project has several"),
+              project: project_prop,
+            },
+            required: ["id"],
+            write: true,
+          ) do |id:, title: nil, body: nil, content_version: nil, overwrite: false, category: nil, no_category: false, message_board: nil, project: nil|
+            if (present?(title) || present?(body)) && !present?(content_version) && !overwrite
+              next text_response("ERROR: title or body needs content_version or overwrite")
+            end
+            run(
+              "messages", "update", id,
+              project: project,
+              options: {
+                "--title" => title,
+                "--body" => body,
+                "--content-version" => content_version,
+                "--category" => category,
+                "--message-board" => message_board,
+              },
+              flags: { "--overwrite" => overwrite, "--no-category" => no_category },
+            )
+          end
+
+          define_tool(
             name: "basecamp_comments",
             description: "List comments on a recording.",
             properties: { recording_id: string_prop("Recording ID"), project: project_prop, **LIMIT_PROPERTIES },
@@ -780,6 +816,35 @@ module Emcp
             required: %w[content project],
             write: true,
           ) { |content:, project:| run("chat", "post", content, project: project) }
+
+          define_tool(
+            name: "basecamp_chat_update",
+            description: "Update a Campfire or ping chat line. A line ID is enough.",
+            properties: {
+              id: string_prop("Chat line ID or URL"),
+              content: string_prop("New message body"),
+              room: string_prop("Campfire room ID when the project has several"),
+              project: project_prop,
+            },
+            required: %w[id content],
+            write: true,
+          ) do |id:, content:, room: nil, project: nil|
+            run("chat", "update", id, content, project: project, options: { "--room" => room })
+          end
+
+          define_tool(
+            name: "basecamp_chat_delete",
+            description: "Permanently delete a Campfire or ping chat line. A line ID is enough.",
+            properties: {
+              id: string_prop("Chat line ID or URL"),
+              room: string_prop("Campfire room ID when the project has several"),
+              project: project_prop,
+            },
+            required: ["id"],
+            write: true,
+          ) do |id:, room: nil, project: nil|
+            run("chat", "delete", id, project: project, options: { "--room" => room }, flags: { "--force" => true })
+          end
         end
 
         def define_cross_project_tools
@@ -792,6 +857,49 @@ module Emcp
             required: ["project"],
           ) do |project:, vault: nil, limit: nil, fetch_all: false|
             run("files", "list", project: project, limit: limit, fetch_all: fetch_all, options: { "--vault" => vault })
+          end
+
+          define_tool(
+            name: "basecamp_file_show",
+            description: "Show one Docs & Files item, including a document's content_version.",
+            properties: {
+              id: string_prop("File, document, or folder ID or URL"),
+              type: string_prop("Item type: vault, upload, document, cloud_file, or google_document"),
+              project: project_prop,
+            },
+            required: ["id"],
+          ) { |id:, type: nil, project: nil| run("files", "show", id, project: project, options: { "--type" => type }) }
+
+          define_tool(
+            name: "basecamp_file_update",
+            description: "Update a document, folder, or upload. A document title or content needs the content_version from the read you edited, or overwrite when asked to replace the text.",
+            properties: {
+              id: string_prop("File, document, or folder ID or URL"),
+              title: string_prop("New title"),
+              content: string_prop("New document content"),
+              content_version: string_prop("content_version from the read this edit is built on"),
+              overwrite: boolean_prop("Replace the title or content whatever the document says now"),
+              type: string_prop("Item type: vault, document, or upload"),
+              project: project_prop,
+            },
+            required: ["id"],
+            write: true,
+          ) do |id:, title: nil, content: nil, content_version: nil, overwrite: false, type: nil, project: nil|
+            document_edit = !%w[vault upload].include?(type.to_s)
+            if document_edit && (present?(title) || present?(content)) && !present?(content_version) && !overwrite
+              next text_response("ERROR: a document title or content needs content_version or overwrite")
+            end
+            run(
+              "files", "update", id,
+              project: project,
+              options: {
+                "--title" => title,
+                "--content" => content,
+                "--content-version" => content_version,
+                "--type" => type,
+              },
+              flags: { "--overwrite" => overwrite },
+            )
           end
 
           define_tool(
@@ -858,9 +966,31 @@ module Emcp
 
           define_tool(
             name: "basecamp_timeline",
-            description: "Show activity timeline.",
-            properties: { project: project_prop, **LIMIT_PROPERTIES },
-          ) { |project: nil, limit: nil, fetch_all: false| run("timeline", project: project, limit: limit, fetch_all: fetch_all) }
+            description: "Show activity timeline. The account-wide feed covers one day unless since and until name a range.",
+            properties: {
+              project: project_prop,
+              person: string_prop("Person ID or name"),
+              date: string_prop("Account-wide day: YYYY-MM-DD, today, or yesterday"),
+              since: string_prop("First day of an account-wide range, inclusive"),
+              until: string_prop("Last day of an account-wide range, inclusive"),
+              page: integer_prop("Page number, starting at 1"),
+              **LIMIT_PROPERTIES,
+            },
+          ) do |project: nil, person: nil, date: nil, since: nil, page: nil, limit: nil, fetch_all: false, **rest|
+            run(
+              "timeline",
+              project: project,
+              limit: limit,
+              fetch_all: fetch_all,
+              options: {
+                "--person" => person,
+                "--date" => date,
+                "--since" => since,
+                "--until" => rest[:until],
+                "--page" => page,
+              },
+            )
+          end
 
           define_tool(
             name: "basecamp_recordings",
