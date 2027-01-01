@@ -132,6 +132,19 @@ en:
       one: "1 error prohibited this account from being saved:"
       other: "%{count} errors prohibited this account from being saved:"
 
+  errors:
+    page:
+      title: "Something went wrong"
+      kicker: "Error"
+      heading: "The request could not be completed"
+      intro: "This page is visible because you are signed in. It shows the failure that stopped the request."
+      cause: "Cause"
+      request: "Request"
+      request_id: "Request id"
+      service_output: "External service output"
+      stacktrace: "Stacktrace"
+      back: "Back to home"
+
   legal:
     nav_label: Legal
     privacy_policy: Privacy policy

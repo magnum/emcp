@@ -111,6 +111,19 @@ it:
       one: "1 errore ha impedito il salvataggio dell'account:"
       other: "%{count} errori hanno impedito il salvataggio dell'account:"
 
+  errors:
+    page:
+      title: "Qualcosa è andato storto"
+      kicker: "Errore"
+      heading: "La richiesta non è stata completata"
+      intro: "Questa pagina è visibile perché hai effettuato l'accesso. Mostra l'errore che ha interrotto la richiesta."
+      cause: "Causa"
+      request: "Richiesta"
+      request_id: "Id richiesta"
+      service_output: "Output del servizio esterno"
+      stacktrace: "Stacktrace"
+      back: "Torna alla home"
+
   legal:
     nav_label: Documenti legali
     privacy_policy: Privacy

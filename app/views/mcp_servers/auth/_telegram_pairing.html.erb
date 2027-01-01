@@ -18,7 +18,7 @@
     <% end %>
   </p>
   <% if status[:error].present? %>
-    <p class="mt-3 text-amber-800 dark:text-amber-200" data-telegram-pairing-target="error"><%= status[:error] %></p>
+    <pre class="mt-3 w-full overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-amber-700 bg-amber-50 p-3 font-mono text-sm text-amber-800 dark:border-amber-400 dark:bg-amber-950 dark:text-amber-200" data-telegram-pairing-target="error"><%= display_text(status[:error]) %></pre>
   <% else %>
     <p class="mt-3 hidden text-amber-800 dark:text-amber-200" data-telegram-pairing-target="error"></p>
   <% end %>

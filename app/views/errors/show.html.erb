@@ -1,0 +1,40 @@
+<% content_for :title, t("errors.page.title") %>
+
+<p class="mb-4">
+  <%= link_to t("errors.page.back"), root_path, class: "font-semibold underline" %>
+</p>
+
+<header class="mb-8">
+  <p class="font-semibold uppercase tracking-widest text-stone-500"><%= t("errors.page.kicker") %></p>
+  <h1 class="mt-2 text-3xl font-bold tracking-tight"><%= t("errors.page.heading") %></h1>
+  <p class="mt-3 w-full text-stone-700 dark:text-zinc-300"><%= t("errors.page.intro") %></p>
+</header>
+
+<dl class="mb-8 grid w-full gap-3 text-sm">
+  <div class="w-full">
+    <dt class="font-semibold"><%= t("errors.page.cause") %></dt>
+    <dd class="mt-1 w-full break-words"><%= @report.title %></dd>
+  </div>
+  <div class="w-full">
+    <dt class="font-semibold"><%= t("errors.page.request") %></dt>
+    <dd class="mt-1 w-full break-all"><%= @report.request_line %></dd>
+  </div>
+  <% if @report.request_id.present? %>
+    <div class="w-full">
+      <dt class="font-semibold"><%= t("errors.page.request_id") %></dt>
+      <dd class="mt-1 w-full break-all"><%= @report.request_id %></dd>
+    </div>
+  <% end %>
+</dl>
+
+<% if @report.service_output.present? %>
+  <section class="mb-8 w-full">
+    <h2 class="mb-2 font-semibold"><%= t("errors.page.service_output") %></h2>
+    <pre class="w-full overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-stone-300 bg-stone-50 p-4 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-900"><%= @report.service_output %></pre>
+  </section>
+<% end %>
+
+<section class="w-full">
+  <h2 class="mb-2 font-semibold"><%= t("errors.page.stacktrace") %></h2>
+  <pre class="w-full overflow-x-auto whitespace-pre-wrap break-words rounded-lg border border-stone-300 bg-stone-50 p-4 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-900"><%= @report.stacktrace %></pre>
+</section>

@@ -9,8 +9,9 @@ Rails.application.configure do
   # Eager load code on boot for better performance and memory savings (ignored by Rake tasks).
   config.eager_load = true
 
-  # Full error reports are disabled.
+  # Full error reports are disabled. Signed-in HTML requests get the app error page.
   config.consider_all_requests_local = false
+  config.exceptions_app = ->(env) { Emcp::ExceptionsApp.call(env) }
 
   # Turn on fragment caching in view templates.
   config.action_controller.perform_caching = true

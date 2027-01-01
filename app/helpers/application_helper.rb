@@ -1,4 +1,8 @@
 module ApplicationHelper
+  def display_text(value)
+    Emcp::ErrorReport.utf8(value)
+  end
+
   def google_oauth_configured?
     ENV["GOOGLE_CLIENT_ID"].present? &&
       ENV["GOOGLE_CLIENT_SECRET"].present?
