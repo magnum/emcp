@@ -2,6 +2,8 @@
 
 require "cgi"
 require "uri"
+require "event_stream_parser"
+require_relative "streamable_http_transport"
 
 module Emcp
   module Servers
@@ -118,7 +120,7 @@ module Emcp
             yield session
           rescue ReauthRequired
             raise
-          rescue StandardError => e
+          rescue StandardError, LoadError => e
             mapped = map_error(e)
             if oauth? && !retried && unauthorized?(mapped)
               begin
@@ -143,7 +145,7 @@ module Emcp
           options = request_options
           return @session_factory.call(options) if @session_factory
 
-          transport = MCP::Client::HTTP.new(url: options[:url], headers: options[:headers]) do |faraday|
+          transport = StreamableHttpTransport.new(url: options[:url], headers: options[:headers]) do |faraday|
             faraday.options.open_timeout = timeout_seconds
             faraday.options.timeout = timeout_seconds
           end

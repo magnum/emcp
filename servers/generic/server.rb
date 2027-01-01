@@ -337,7 +337,7 @@ module Emcp
 
         def configure_tools
           @client.tools.each { |tool| define_remote_tool(tool) }
-        rescue Client::Error
+        rescue Client::Error, LoadError
           nil
         end
 
