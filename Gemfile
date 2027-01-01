@@ -106,4 +106,6 @@ gem "resend"
 
 # eMCP MCP host
 gem "mcp", "~> 0.25"
+# Required by mcp's Streamable HTTP client when an upstream replies with text/event-stream.
+gem "event_stream_parser", ">= 1.0"
 gem "toml-rb", "~> 4.0"

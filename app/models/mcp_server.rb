@@ -349,7 +349,7 @@ class McpServer < ApplicationRecord
     self.service_info = report
     save!
     report
-  rescue StandardError => e
+  rescue StandardError, LoadError => e
     disconnect if may_disconnect?
     auth = { authenticated: false, error: e.message }
     detail = { error: e.message }

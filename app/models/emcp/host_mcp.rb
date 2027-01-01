@@ -244,8 +244,15 @@ module Emcp
         auth_url: auth_page_url(server),
         auth_fields: auth_field_summaries(server),
         service_info: server.service_info,
-        tool_count: server.tool_catalog.size,
+        tool_count: safe_tool_count(server),
       )
+    end
+
+    def safe_tool_count(server)
+      server.tool_catalog.size
+    rescue StandardError, LoadError
+      cached = server.service_info.is_a?(Hash) ? server.service_info.dig("detail", "tools") : nil
+      cached.is_a?(Integer) ? cached : 0
     end
 
     def context_details(ref)
